@@ -4,6 +4,7 @@ pub use eadc_protocol::crc32;
 
 pub const MAGIC: &[u8; 8] = b"EADCUSB1";
 pub const START: &[u8; 8] = b"EADCGO1\n";
+pub const BOOT: &[u8; 8] = b"EADCBOOT";
 pub const HEADER_LEN: usize = 128;
 pub const PAYLOAD_LEN: usize = 4096;
 pub const FRAME_LEN: usize = HEADER_LEN + PAYLOAD_LEN;
