@@ -1,0 +1,6 @@
+**/target/
+**/dist/
+*.uf2
+*.bin
+*.csv
+__pycache__/
