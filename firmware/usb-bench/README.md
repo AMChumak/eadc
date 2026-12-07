@@ -54,3 +54,25 @@ serial EADC-BENCH-001. Браузерный ADC-анализатор этот п
 
 Приёмник, артефакты и методика — [apps/usb-bench](../../apps/usb-bench/README.md).
 Формат заголовка и проверки — [протокол](../../docs/usb-bench-protocol.md).
+
+## Отдельная прошивка vendor bulk для WebUSB
+
+Этот вариант использует тот же источник, формат кадров, nonce и CRC, но
+собственный USB-интерфейс класса `0xff` с bulk IN и bulk OUT по 64 байта.
+Нет CDC-очереди и порта `/dev/ttyACM*`. Отправка начинается по START на bulk OUT;
+`EADCSTOP` останавливает её, `EADCBOOT` переводит плату в ROM BOOTSEL.
+Заголовок сообщает `tx_buffer=64` — размер одного endpoint-буфера.
+
+Из этого каталога:
+
+```sh
+cargo build --release --locked --bin eadc-usb-vendor
+elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-vendor usb-bench-vendor.uf2
+```
+
+Прошить `usb-bench-vendor.uf2` через том RPI-RP2. Устройство **EADC USB Bulk
+Bench**, VID:PID `1209:0002`, serial `EADC-BULK-001`. Контакты АЦП и Nucleo
+не нужны. Для Linux браузеру может понадобиться правило udev, разрешающее
+доступ к этому USB-устройству; это отдельный доступ от `/dev/ttyACM*`.
+Скорость этой реализации нужно измерить на оборудовании, по компиляции её
+определить нельзя.

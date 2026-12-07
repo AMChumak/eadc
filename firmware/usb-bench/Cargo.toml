@@ -31,3 +31,9 @@ name = "eadc-usb-sender"
 path = "src/main.rs"
 test = false
 bench = false
+
+[[bin]]
+name = "eadc-usb-vendor"
+path = "src/bin/vendor_bulk.rs"
+test = false
+bench = false
