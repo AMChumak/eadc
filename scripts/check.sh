@@ -5,7 +5,7 @@ cd "$repo_dir"
 cargo fmt --all -- --check
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
-for firmware in esp32c3 rp2040; do
+for firmware in nucleo-u031r8 esp32c3 rp2040; do
   (
     cd "firmware/$firmware"
     cargo fmt -- --check
