@@ -80,11 +80,20 @@ name = "eadc-usb-bench"
 version = "0.1.0"
 dependencies = [
  "ctrlc",
+ "eadc-usb-bench-analysis",
  "eadc-usb-bench-protocol",
  "plotters",
  "serde",
  "serde_json",
  "serialport",
+]
+
+[[package]]
+name = "eadc-usb-bench-analysis"
+version = "0.1.0"
+dependencies = [
+ "eadc-usb-bench-protocol",
+ "serde",
 ]
 
 [[package]]

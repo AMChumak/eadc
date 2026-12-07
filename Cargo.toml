@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/protocol", "crates/pipeline", "crates/analysis", "crates/generator", "crates/usb-bench-protocol"]
+members = ["crates/protocol", "crates/pipeline", "crates/analysis", "crates/generator", "crates/usb-bench-protocol", "crates/usb-bench-analysis"]
 exclude = ["firmware/esp32c3", "firmware/nucleo-u031r8", "firmware/rp2040", "firmware/usb-bench", "apps/analyzer", "apps/usb-bench"]
 
 [workspace.package]

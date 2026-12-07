@@ -1,0 +1,10 @@
+[package]
+name = "eadc-usb-bench-analysis"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+eadc-usb-bench-protocol = { path = "../usb-bench-protocol" }
+serde = { version = "=1.0.228", features = ["derive"] }

@@ -8,6 +8,7 @@ rust-version = "1.91"
 
 [dependencies]
 eadc-usb-bench-protocol = { path = "../../crates/usb-bench-protocol" }
+eadc-usb-bench-analysis = { path = "../../crates/usb-bench-analysis" }
 serialport = { version = "=4.8.1", default-features = false }
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.145"

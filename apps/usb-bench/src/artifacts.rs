@@ -1,4 +1,5 @@
-use crate::{metrics::Trial, Options, Result};
+use crate::{Options, Result};
+use eadc_usb_bench_analysis::Trial;
 use plotters::prelude::*;
 use serde_json::json;
 use std::{fmt::Write as _, fs, path::Path, process::Command};
@@ -220,7 +221,7 @@ device_payload_progress — продвижение отправителя, а н
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metrics::{Counters, Interval};
+    use eadc_usb_bench_analysis::{Counters, Interval};
     #[test]
     fn completed_measurement_writes_reusable_report_files() {
         let out = std::env::temp_dir().join(format!("eadc-usb-report-test-{}", crate::unix_ms()));
