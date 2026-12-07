@@ -12,7 +12,7 @@
     <p>Синтетические кадры из SRAM RP2040, без АЦП и отрисовки сигнала. Проверка CRC и последовательности выполняется для каждого кадра.</p>
     <section class="controls">
       <label>Транспорт <select id="transport"><option value="serial">WebSerial / CDC</option><option value="usb">WebUSB / bulk</option></select></label>
-      <label>WebUSB transferIn <select id="transfer-in"><option value="1024">1 КиБ</option><option value="4096">4 КиБ</option><option value="16384" selected>16 КиБ</option><option value="65536">64 КиБ</option></select></label>
+      <label>WebUSB transferIn <select id="transfer-in"><option value="1024">1 КиБ</option><option value="4096">4 КиБ</option><option value="16384">16 КиБ</option><option value="65536" selected>64 КиБ</option><option value="131072">128 КиБ</option><option value="262144">256 КиБ</option></select></label>
       <label>Прогрев, с <input id="warmup" type="number" value="2" min="1" max="30"></label>
       <label>Замер, с <input id="seconds" type="number" value="30" min="1" max="300"></label>
       <label>Повторов <input id="repeat" type="number" value="3" min="1" max="20"></label>
