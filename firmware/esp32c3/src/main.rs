@@ -10,7 +10,7 @@ use esp_hal::{
     ledc::{
         channel::{self, ChannelIFace},
         timer::{self, TimerIFace},
-        Ledc, LowSpeed,
+        LSGlobalClkSource, Ledc, LowSpeed,
     },
     time::Rate,
 };
@@ -22,7 +22,8 @@ esp_bootloader_esp_idf::esp_app_desc!();
 #[esp_hal::main]
 fn main() -> ! {
     let peripherals = esp_hal::init(esp_hal::Config::default());
-    let ledc = Ledc::new(peripherals.LEDC);
+    let mut ledc = Ledc::new(peripherals.LEDC);
+    ledc.set_global_slow_clock(LSGlobalClkSource::APBClk);
     let mut timer = ledc.timer::<LowSpeed>(timer::Number::Timer0);
     timer
         .configure(timer::config::Config {
