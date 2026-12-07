@@ -9,9 +9,30 @@ use rp2040_hal::{self as hal, clocks::Clock, pac};
 use usb_device::{bus::UsbBusAllocator, prelude::*, UsbError};
 use usbd_serial::SerialPort;
 
+#[cfg(any(
+    all(feature = "tx-64", feature = "tx-256"),
+    all(feature = "tx-64", feature = "tx-1024"),
+    all(feature = "tx-64", feature = "tx-4096"),
+    all(feature = "tx-256", feature = "tx-1024"),
+    all(feature = "tx-256", feature = "tx-4096"),
+    all(feature = "tx-1024", feature = "tx-4096"),
+))]
+compile_error!("select only one tx-* feature");
+
+#[cfg(feature = "tx-64")]
+const TX_BUFFER: usize = 64;
+#[cfg(feature = "tx-256")]
+const TX_BUFFER: usize = 256;
+#[cfg(feature = "tx-1024")]
+const TX_BUFFER: usize = 1024;
 #[cfg(feature = "tx-4096")]
 const TX_BUFFER: usize = 4096;
-#[cfg(not(feature = "tx-4096"))]
+#[cfg(not(any(
+    feature = "tx-64",
+    feature = "tx-256",
+    feature = "tx-1024",
+    feature = "tx-4096"
+)))]
 const TX_BUFFER: usize = 128;
 #[cfg(feature = "chunk-64")]
 const WRITE_CHUNK: usize = 64;

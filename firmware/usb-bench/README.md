@@ -27,8 +27,22 @@ cargo build --release --locked --features tx-4096
 elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx4096.uf2
 ```
 
-По умолчанию TX-буфер CDC 128 байт, как в ADC-baseline; feature `tx-4096`
-меняет **только** его размер на 4096 байт. RX в обоих вариантах 128 байт.
+По умолчанию TX-буфер CDC 128 байт, как в ADC-baseline. Feature `tx-64`,
+`tx-256`, `tx-1024` или `tx-4096` меняет **только** его размер на указанное
+число байт; одновременно включать несколько `tx-*` нельзя. RX во всех
+вариантах 128 байт. Для серии с промежуточными размерами собрать по очереди:
+
+```sh
+cargo build --release --locked --bin eadc-usb-sender --features tx-64
+elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx64.uf2
+cargo build --release --locked --bin eadc-usb-sender --features tx-256
+elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx256.uf2
+cargo build --release --locked --bin eadc-usb-sender --features tx-1024
+elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx1024.uf2
+```
+
+После каждого `cargo build` сразу копировать соответствующий ELF в UF2:
+следующая сборка заменяет файл `eadc-usb-sender` в `target`.
 После первых аппаратных прогонов добавлен отдельный вариант `tx-4096,chunk-64`:
 TX-буфер остаётся 4096 байт, но запрос `write` ограничен 64 байтами.
 Он проверяет гипотезу о стоимости сдвига буфера внутри `usbd-serial`;

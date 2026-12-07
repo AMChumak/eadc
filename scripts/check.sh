@@ -18,6 +18,10 @@ for firmware in nucleo-u031r8 esp32c3 rp2040 usb-bench; do
     if [[ "$firmware" == usb-bench ]]; then
       cargo clippy --release --locked --bin eadc-usb-vendor -- -D warnings
       cargo build --release --locked --bin eadc-usb-vendor
+      for tx_size in 64 256 1024; do
+        cargo clippy --release --locked --bin eadc-usb-sender --features "tx-$tx_size" -- -D warnings
+        cargo build --release --locked --bin eadc-usb-sender --features "tx-$tx_size"
+      done
       cargo clippy --release --locked --features tx-4096 -- -D warnings
       cargo build --release --locked --features tx-4096
       cargo clippy --release --locked --features tx-4096,chunk-64 -- -D warnings

@@ -8,6 +8,9 @@ rust-version = "1.91"
 
 [features]
 default = []
+tx-64 = []
+tx-256 = []
+tx-1024 = []
 tx-4096 = []
 chunk-64 = []
 
