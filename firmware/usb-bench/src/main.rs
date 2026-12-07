@@ -13,6 +13,9 @@ use usbd_serial::SerialPort;
 const TX_BUFFER: usize = 4096;
 #[cfg(not(feature = "tx-4096"))]
 const TX_BUFFER: usize = 128;
+#[cfg(feature = "chunk-64")]
+const WRITE_CHUNK: usize = 64;
+#[cfg(not(feature = "chunk-64"))]
 const WRITE_CHUNK: usize = 4096;
 
 #[link_section = ".boot2"]

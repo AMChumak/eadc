@@ -18,6 +18,8 @@ for firmware in nucleo-u031r8 esp32c3 rp2040 usb-bench; do
     if [[ "$firmware" == usb-bench ]]; then
       cargo clippy --release --locked --features tx-4096 -- -D warnings
       cargo build --release --locked --features tx-4096
+      cargo clippy --release --locked --features tx-4096,chunk-64 -- -D warnings
+      cargo build --release --locked --features tx-4096,chunk-64
     fi
   )
 done

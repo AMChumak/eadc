@@ -29,6 +29,15 @@ elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx4096.uf
 
 По умолчанию TX-буфер CDC 128 байт, как в ADC-baseline; feature `tx-4096`
 меняет **только** его размер на 4096 байт. RX в обоих вариантах 128 байт.
+После первых аппаратных прогонов добавлен отдельный вариант `tx-4096,chunk-64`:
+TX-буфер остаётся 4096 байт, но запрос `write` ограничен 64 байтами.
+Он проверяет гипотезу о стоимости сдвига буфера внутри `usbd-serial`;
+текущие результаты TX128 и TX4096 с запросом 4096 байт сохранены отдельно.
+
+```sh
+cargo build --release --locked --features tx-4096,chunk-64
+elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx4096-chunk64.uf2
+```
 Зависимости и toolchain закреплены. Плата YD-RP2040, кварц 12 МГц, generic SPI boot2;
 лимит образа 2 MiB. Это настройки уже использованного стенда, не определение flash ID.
 

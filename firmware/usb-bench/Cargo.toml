@@ -9,6 +9,7 @@ rust-version = "1.91"
 [features]
 default = []
 tx-4096 = []
+chunk-64 = []
 
 [dependencies]
 eadc-usb-bench-protocol = { path = "../../crates/usb-bench-protocol" }
