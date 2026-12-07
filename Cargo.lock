@@ -23,3 +23,10 @@ dependencies = [
 [[package]]
 name = "eadc-protocol"
 version = "0.1.0"
+
+[[package]]
+name = "eadc-usb-bench-protocol"
+version = "0.1.0"
+dependencies = [
+ "eadc-protocol",
+]
