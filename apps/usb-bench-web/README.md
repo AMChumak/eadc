@@ -14,12 +14,19 @@ JavaScript только получает байты через браузерн�
 python3 -m http.server 8081 --bind 127.0.0.1 --directory apps/usb-bench-web/dist
 ```
 
-Открыть <http://localhost:8081> в Chromium с поддержкой WebSerial. RP2040
-должна быть прошита `firmware/usb-bench/usb-bench-tx128.uf2`; выбрать порт
-**EADC USB CDC Bench** и провести три прогона по 30 секунд после прогрева 2 с.
+Открыть <http://localhost:8081> в Chromium с поддержкой WebSerial и WebUSB.
+Сначала прошить RP2040 файлом `firmware/usb-bench/usb-bench-tx128.uf2`, выбрать
+**WebSerial / CDC** и порт **EADC USB CDC Bench**. Провести три прогона по
+30 секунд после прогрева 2 с. Затем прошить
+`firmware/usb-bench/usb-bench-vendor.uf2`, выбрать **WebUSB / bulk** и устройство
+**EADC USB Bulk Bench**, повторить ту же серию. Прошивка vendor bulk не создаёт
+`/dev/ttyACM*`; WebUSB получает доступ к её собственному USB-интерфейсу.
 Для USB CDC line coding 115200 не является физической скоростью передачи.
-На Linux браузеру нужен доступ к `/dev/ttyACM*`; порт не должен быть открыт
-нативным бенчмарком или браузерным ADC-анализатором одновременно.
+На Linux браузеру нужен доступ к `/dev/ttyACM*` для WebSerial и отдельно к
+USB-устройству для WebUSB; последнему может понадобиться правило udev для
+VID:PID `1209:0002`. Порт CDC не должен быть одновременно открыт нативным
+бенчмарком или браузерным ADC-анализатором. Оба API требуют доверенного
+контекста; `localhost` подходит для локального запуска.
 
 После окончания скачать JSON, CSV и SVG. JSON содержит интервалы около секунды,
 проверки целостности, конфигурацию устройства из кадров, commit сборки,
@@ -27,3 +34,15 @@ python3 -m http.server 8081 --bind 127.0.0.1 --directory apps/usb-bench-web/dist
 он отмечается невалидным. Сохранять артефакты под отдельным именем для каждой
 прошивки и каждого транспорта. Скорость `API bytes` — байты, отданные браузеру,
 без служебных USB-транзакций. Это не абсолютный предел USB.
+
+Проверка без платы (пути Playwright заменить на установленные локально):
+
+```sh
+EADC_PLAYWRIGHT_MODULE=/tmp/eadc-browser/node_modules/playwright \
+PLAYWRIGHT_BROWSERS_PATH=/tmp/eadc-browser/browsers \
+node scripts/usb-web-smoke.cjs
+```
+
+Тест имитирует оба
+браузерных API, фрагментирует кадры и проверяет JSON/SVG. Он не подтверждает
+скорость или перечисление реального устройства.

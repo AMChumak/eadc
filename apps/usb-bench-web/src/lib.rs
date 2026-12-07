@@ -1,5 +1,5 @@
 use eadc_usb_bench_analysis::Tracker;
-use eadc_usb_bench_protocol::{Decoder, HEADER_LEN, PAYLOAD_LEN, START};
+use eadc_usb_bench_protocol::{Decoder, HEADER_LEN, PAYLOAD_LEN, START, STOP};
 use serde_json::json;
 use std::fmt::Write;
 use wasm_bindgen::prelude::*;
@@ -115,6 +115,7 @@ impl BenchDecoder {
             "trailing_partial_bytes": self.decoder.pending_bytes(),
             "device_would_block_delta": would_block_delta,
             "device_write_calls_delta": write_calls_delta,
+            "device_max_poll_gap_us": last.map(|h| h.max_poll_gap_us).unwrap_or(0),
             "device_payload_progress_bytes_per_s": device_progress_bps,
             "integrity_ok": counts.frames > 0 && counts.missing_frames == 0
                 && counts.duplicates == 0 && counts.discontinuities == 0
@@ -129,6 +130,11 @@ impl BenchDecoder {
 #[wasm_bindgen]
 pub fn start_command(stream_id: u32) -> Vec<u8> {
     [START.as_slice(), &stream_id.to_le_bytes()].concat()
+}
+
+#[wasm_bindgen]
+pub fn stop_command() -> Vec<u8> {
+    STOP.to_vec()
 }
 
 #[wasm_bindgen]

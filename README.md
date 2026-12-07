@@ -71,6 +71,11 @@ CSV, SVG-график и Markdown-отчёт. Этот эксперимент и
 0,681–0,831 МБ/с полезного потока без обнаруженных ошибок;
 [условия и выводы](docs/experiments/0002-usb-cdc.md).
 
+Для сравнения браузерных API есть [USB-бенчмарк Rust/Wasm](apps/usb-bench-web/README.md)
+с WebSerial и WebUSB, а также отдельная [прошивка vendor bulk](firmware/usb-bench/README.md).
+Оба браузерных транспорта используют один декодер и метрики. Аппаратные
+результаты этого сравнения пока не получены; [методика](docs/experiments/0003-web-transports.md).
+
 | Каталог | Назначение |
 |---|---|
 | `firmware/nucleo-u031r8` | Текущий DAC-генератор: TIM6 + DMA, USER-кнопка и RTT/LED |

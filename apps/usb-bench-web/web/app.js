@@ -1,5 +1,6 @@
-import init, { BenchDecoder, start_command, render_svg } from './pkg/eadc_usb_bench_web.js';
+import init, { BenchDecoder, start_command, stop_command, render_svg } from './pkg/eadc_usb_bench_web.js';
 import { SerialTransport } from './transport.js';
+import { UsbTransport } from './usb-transport.js';
 
 const $ = id => document.getElementById(id);
 const mb = bytes => (bytes / 1e6).toFixed(6);
@@ -10,7 +11,8 @@ function status(value, message) {
   if (message) $('message').textContent = message;
 }
 function busy(value) {
-  $('start').disabled = value || !('serial' in navigator);
+  const supported = $('transport').value === 'serial' ? 'serial' in navigator : 'usb' in navigator;
+  $('start').disabled = value || !supported;
   $('stop').disabled = !value;
   for (const id of ['transport', 'warmup', 'seconds', 'repeat']) $(id).disabled = value;
 }
@@ -54,13 +56,18 @@ async function trialRun(transport, index, opt) {
   const intervals = [];
   let warmupAt = null, start = null, last = { elapsed_s: 0, payload_bytes: 0, wire_bytes: 0, frames: 0, missing_frames: 0 };
   let error = null, timedOut = false;
+  let lastReadAt = null, maximumReadGapMs = 0, validationWallMs = 0;
   const watchdog = setTimeout(() => { timedOut = true; void transport.abort(); }, (opt.warmup_s + opt.seconds + 10) * 1000);
   try {
     await transport.write(start_command(id));
     while (!stopRequested) {
       const bytes = await transport.read();
       const now = performance.now();
+      if (start !== null && lastReadAt !== null) maximumReadGapMs = Math.max(maximumReadGapMs, now - lastReadAt);
+      lastReadAt = now;
+      const validationStart = performance.now();
       decoder.feed(bytes);
+      if (start !== null) validationWallMs += performance.now() - validationStart;
       if (warmupAt === null && decoder.warmup_frames() > 0) warmupAt = now;
       if (start === null) {
         if (warmupAt !== null && now - warmupAt >= opt.warmup_s * 1000) {
@@ -89,6 +96,7 @@ async function trialRun(transport, index, opt) {
   const tail = start === null ? null : interval(decoder, index, start, last);
   if (tail && tail.interval_s > 0.001) intervals.push(tail);
   const complete = !error && elapsed >= opt.seconds;
+  const fullRates = intervals.filter(x => !x.partial_interval).map(x => x.payload_bytes_per_s);
   const trial = {
     trial: index, stream_id: id, elapsed_s: elapsed, complete,
     integrity_ok: snap.integrity_ok, error,
@@ -99,7 +107,11 @@ async function trialRun(transport, index, opt) {
     discarded_bytes: snap.discarded_bytes, trailing_partial_bytes: snap.trailing_partial_bytes,
     read_calls: snap.read_calls, device_would_block_delta: snap.device_would_block_delta,
     device_write_calls_delta: snap.device_write_calls_delta,
+    device_max_poll_gap_us: snap.device_max_poll_gap_us,
     device_payload_progress_bytes_per_s: snap.device_payload_progress_bytes_per_s,
+    maximum_read_gap_ms: maximumReadGapMs,
+    validation_wall_fraction: elapsed > 0 ? validationWallMs / (elapsed * 1000) : 0,
+    minimum_full_interval_payload_bytes_per_s: fullRates.length ? Math.min(...fullRates) : null,
     intervals, valid: complete && snap.integrity_ok,
   };
   decoder.free();
@@ -112,12 +124,18 @@ async function run() {
   stopRequested = false; busy(true); $('rows').replaceChildren(); result = null;
   for (const id of ['save-json', 'save-csv', 'save-svg']) $(id).disabled = true;
   try {
-    // requestPort вызывается из обработчика нажатия кнопки.
-    const port = await navigator.serial.requestPort();
-    activeTransport = new SerialTransport(port);
+    // Оба диалога выбора вызываются непосредственно из обработчика кнопки.
+    const mode = $('transport').value;
+    if (mode === 'serial') {
+      const port = await navigator.serial.requestPort();
+      activeTransport = new SerialTransport(port);
+    } else {
+      const device = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x1209, productId: 0x0002 }] });
+      activeTransport = new UsbTransport(device, stop_command());
+    }
     await activeTransport.open();
     result = { schema: 'eadc-usb-browser-bench-v1', captured_at: new Date().toISOString(),
-      transport: 'WebSerial CDC', options: opt, build, browser: navigator.userAgent,
+      transport: mode === 'serial' ? 'WebSerial CDC' : 'WebUSB vendor bulk', options: opt, build, browser: navigator.userAgent,
       device_info: activeTransport.details(), source: 'RP2040 prefilled synthetic SRAM; no ADC/DSP/GUI',
       limits: 'Browser API bytes, not USB tokens or absolute USB line limit', trials: [] };
     for (let i = 1; i <= opt.repeat && !stopRequested; i++) {
@@ -149,21 +167,28 @@ function csv() {
     t.counts.frames,t.counts.missing_frames,t.header_errors,t.payload_errors,t.valid].join(','));
   return `${rows.join('\n')}\n`;
 }
+$('transport').onchange = () => {
+  busy(false);
+  $('message').textContent = $('transport').value === 'serial'
+    ? 'Прошивка EADC USB CDC Bench (TX128), порт /dev/ttyACM*.'
+    : 'Прошивка EADC USB Bulk Bench, vendor bulk без /dev/ttyACM*.';
+};
 $('start').onclick = () => void run();
 $('stop').onclick = () => { stopRequested = true; void activeTransport?.abort(); };
-$('save-json').onclick = () => download(`eadc-usb-webserial-${Date.now()}.json`, JSON.stringify(result, null, 2), 'application/json');
-$('save-csv').onclick = () => download(`eadc-usb-webserial-${Date.now()}.csv`, csv(), 'text/csv');
+const prefix = () => result.transport.startsWith('WebUSB') ? 'webusb' : 'webserial';
+$('save-json').onclick = () => download(`eadc-usb-${prefix()}-${Date.now()}.json`, JSON.stringify(result, null, 2), 'application/json');
+$('save-csv').onclick = () => download(`eadc-usb-${prefix()}-${Date.now()}.csv`, csv(), 'text/csv');
 $('save-svg').onclick = () => {
   const payload = [], wire = [];
   for (const trial of result.trials) for (const row of trial.intervals.filter(x => !x.partial_interval)) {
     payload.push(row.payload_bytes_per_s); wire.push(row.wire_bytes_per_s);
   }
-  download(`eadc-usb-webserial-${Date.now()}.svg`, render_svg(payload, wire), 'image/svg+xml');
+  download(`eadc-usb-${prefix()}-${Date.now()}.svg`, render_svg(payload, wire), 'image/svg+xml');
 };
 try {
   await init();
   build = await fetch('./build.json').then(r => r.json());
   $('build').textContent = `Сборка ${build.commit.slice(0, 8)}${build.dirty ? ' + dirty' : ''} · ${build.rustc}`;
-  status('Готов', 'Подключи прошивку EADC USB CDC Bench с TX128. Браузер должен поддерживать WebSerial.');
+  status('Готов', 'WebSerial: EADC USB CDC Bench. WebUSB: EADC USB Bulk Bench.');
   busy(false);
 } catch (e) { status('Ошибка загрузки', String(e)); }

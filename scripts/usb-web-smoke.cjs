@@ -47,6 +47,7 @@ const path = require('node:path');
         bytes.set(payload, 128);
         return bytes;
       }
+      window.fixtureFrame = frame;
       window.fakePort = {
         signals: [], closed: false, timer: null, controller: null,
         async open() {
@@ -103,7 +104,58 @@ const path = require('node:path');
     assert(svg.startsWith('<svg'));
     assert.equal(await page.evaluate(() => window.fakePort.closed), true);
     assert.deepEqual(await page.evaluate(() => window.fakePort.signals), [true, false]);
+
+    await page.evaluate(() => {
+      window.fakeUsb = {
+        vendorId: 0x1209, productId: 2, manufacturerName: 'EADC laboratory',
+        productName: 'EADC USB Bulk Bench', serialNumber: 'EADC-BULK-001',
+        configuration: null, closed: false, claimed: false, stopped: false, queue: [],
+        async open() { this.closed = false; },
+        async selectConfiguration() { this.configuration = { interfaces: [{ interfaceNumber: 0,
+          alternates: [{ interfaceClass: 0xff, endpoints: [
+            { type: 'bulk', direction: 'in', endpointNumber: 1 },
+            { type: 'bulk', direction: 'out', endpointNumber: 1 },
+          ] }] }] }; },
+        async claimInterface(n) { if (n !== 0) throw Error('Wrong interface'); this.claimed = true; },
+        async transferOut(_ep, bytes) {
+          const command = new TextDecoder().decode(bytes.subarray(0, 8));
+          if (command === 'EADCGO1\n') {
+            this.id = new DataView(bytes.buffer, bytes.byteOffset).getUint32(8, true);
+            this.seq = 0; this.stopped = false;
+          } else if (command === 'EADCSTOP') this.stopped = true;
+          else throw Error('Wrong OUT command');
+          return { status: 'ok', bytesWritten: bytes.length };
+        },
+        async transferIn() {
+          await new Promise(resolve => setTimeout(resolve, 3));
+          if (!this.queue.length) {
+            const bytes = window.fixtureFrame(this.id, this.seq++);
+            this.queue.push(bytes.slice(0, 51), bytes.slice(51));
+          }
+          const bytes = this.queue.shift();
+          return { status: 'ok', data: new DataView(bytes.buffer) };
+        },
+        async close() { this.closed = true; },
+      };
+      Object.defineProperty(navigator, 'usb', { configurable: true, value: {
+        requestDevice: async () => window.fakeUsb,
+      }});
+    });
+    await page.selectOption('#transport', 'usb');
+    await page.click('#start');
+    await page.waitForFunction(() => document.getElementById('status').textContent === 'Готово', null, { timeout: 10000 });
+    const usbPromise = page.waitForEvent('download');
+    await page.click('#save-json');
+    let usbJson = '';
+    for await (const chunk of await (await usbPromise).createReadStream()) usbJson += chunk;
+    const usbResult = JSON.parse(usbJson);
+    assert.equal(usbResult.transport, 'WebUSB vendor bulk');
+    assert.equal(usbResult.trials[0].valid, true);
+    assert(usbResult.trials[0].counts.frames > 10);
+    assert.equal(await page.evaluate(() => window.fakeUsb.claimed), true);
+    assert.equal(await page.evaluate(() => window.fakeUsb.stopped), true);
+    assert.equal(await page.evaluate(() => window.fakeUsb.closed), true);
     assert.deepEqual(errors, []);
-    console.log('PASS: WebSerial mock, fragmented frames, CRC/sequence, browser report, SVG, port close');
+    console.log('PASS: WebSerial and WebUSB mocks, fragmented frames, CRC/sequence, reports, SVG, close');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -11,14 +11,14 @@
     <header><div><p class="eyebrow">EADC / прямой USB-поток</p><h1>Сравнение USB-транспортов</h1></div><span id="status">Загрузка…</span></header>
     <p>Синтетические кадры из SRAM RP2040, без АЦП и отрисовки сигнала. Проверка CRC и последовательности выполняется для каждого кадра.</p>
     <section class="controls">
-      <label>Транспорт <select id="transport"><option value="serial">WebSerial / CDC</option></select></label>
+      <label>Транспорт <select id="transport"><option value="serial">WebSerial / CDC</option><option value="usb">WebUSB / bulk</option></select></label>
       <label>Прогрев, с <input id="warmup" type="number" value="2" min="1" max="30"></label>
       <label>Замер, с <input id="seconds" type="number" value="30" min="1" max="300"></label>
       <label>Повторов <input id="repeat" type="number" value="3" min="1" max="20"></label>
       <button id="start" disabled>Подключить и измерить</button>
       <button id="stop" disabled>Остановить</button>
     </section>
-    <p id="message" role="status">Для этого режима нужна прошивка EADC USB CDC Bench с TX128.</p>
+    <p id="message" role="status">WebSerial требует EADC USB CDC Bench; WebUSB требует EADC USB Bulk Bench.</p>
     <section class="cards">
       <article><h2>Полезный поток</h2><strong id="payload-rate">—</strong><small>Проверенные данные без заголовков</small></article>
       <article><h2>Поток CDC</h2><strong id="wire-rate">—</strong><small>Байты, возвращённые браузерным API</small></article>
