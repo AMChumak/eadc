@@ -23,7 +23,7 @@ function options() {
       !Number.isInteger(seconds) || seconds < 1 || seconds > 300 ||
       !Number.isInteger(repeat) || repeat < 1 || repeat > 20) throw new Error('Проверь длительность и число повторов');
   const transferInBytes = Number($('transfer-in').value);
-  if (![1024, 4096, 16384, 65536].includes(transferInBytes)) throw new Error('Недопустимый размер transferIn');
+  if (![1024, 4096, 16384, 65536, 131072, 262144].includes(transferInBytes)) throw new Error('Недопустимый размер transferIn');
   return { warmup_s: warmup, seconds, repeat, transfer_in_bytes: $('transport').value === 'usb' ? transferInBytes : null };
 }
 function nonce() { return crypto.getRandomValues(new Uint32Array(1))[0]; }
