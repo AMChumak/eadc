@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EADC · USB-бенчмарк</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header><div><p class="eyebrow">EADC / прямой USB-поток</p><h1>Сравнение USB-транспортов</h1></div><span id="status">Загрузка…</span></header>
+    <p>Синтетические кадры из SRAM RP2040, без АЦП и отрисовки сигнала. Проверка CRC и последовательности выполняется для каждого кадра.</p>
+    <section class="controls">
+      <label>Транспорт <select id="transport"><option value="serial">WebSerial / CDC</option></select></label>
+      <label>Прогрев, с <input id="warmup" type="number" value="2" min="1" max="30"></label>
+      <label>Замер, с <input id="seconds" type="number" value="30" min="1" max="300"></label>
+      <label>Повторов <input id="repeat" type="number" value="3" min="1" max="20"></label>
+      <button id="start" disabled>Подключить и измерить</button>
+      <button id="stop" disabled>Остановить</button>
+    </section>
+    <p id="message" role="status">Для этого режима нужна прошивка EADC USB CDC Bench с TX128.</p>
+    <section class="cards">
+      <article><h2>Полезный поток</h2><strong id="payload-rate">—</strong><small>Проверенные данные без заголовков</small></article>
+      <article><h2>Поток CDC</h2><strong id="wire-rate">—</strong><small>Байты, возвращённые браузерным API</small></article>
+      <article><h2>Целостность</h2><strong id="integrity">—</strong><small id="frames">0 кадров</small></article>
+    </section>
+    <section class="results"><h2>Прогоны</h2><table><thead><tr><th>№</th><th>Полезный поток</th><th>Поток API</th><th>Кадров</th><th>Целостность</th></tr></thead><tbody id="rows"></tbody></table></section>
+    <section class="controls"><button id="save-json" disabled>Скачать JSON</button><button id="save-csv" disabled>Скачать CSV</button><button id="save-svg" disabled>Скачать график SVG</button></section>
+    <footer><span id="build">—</span><p>МБ = 1 000 000 байт. Скорость линии USB и задержка сигнала здесь не измеряются. Полные исходные данные потока не сохраняются.</p></footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

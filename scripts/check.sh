@@ -31,3 +31,7 @@ cargo fmt --manifest-path apps/analyzer/Cargo.toml -- --check
 cargo test --manifest-path apps/analyzer/Cargo.toml --locked
 cargo clippy --manifest-path apps/analyzer/Cargo.toml --target wasm32-unknown-unknown --release --locked -- -D warnings
 cargo build --manifest-path apps/analyzer/Cargo.toml --target wasm32-unknown-unknown --release --locked
+cargo fmt --manifest-path apps/usb-bench-web/Cargo.toml -- --check
+cargo test --manifest-path apps/usb-bench-web/Cargo.toml --locked
+cargo clippy --manifest-path apps/usb-bench-web/Cargo.toml --target wasm32-unknown-unknown --release --locked -- -D warnings
+cargo build --manifest-path apps/usb-bench-web/Cargo.toml --target wasm32-unknown-unknown --release --locked

@@ -1,7 +1,7 @@
 mod artifacts;
 
-use eadc_usb_bench_protocol::{Decoder, BOOT, START};
 use eadc_usb_bench_analysis::{interval, Counters, Tracker, Trial};
+use eadc_usb_bench_protocol::{Decoder, BOOT, START};
 use serde::Serialize;
 use std::{
     error::Error,
