@@ -3,6 +3,8 @@
 *.uf2
 *.bin
 *.csv
+!docs/experiments/*.csv
+!docs/experiments/0002-usb-cdc-data/*/*.csv
 __pycache__/
 /.tools/
 /artifacts/
