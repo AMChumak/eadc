@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EADC · Анализ сигнала</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="eyebrow">EADC / лабораторный стенд</p><h1>Поток и сигнал</h1></div>
+      <span id="status" role="status">Загрузка анализатора…</span>
+    </header>
+    <section class="controls" aria-label="Подключение">
+      <button id="connect" disabled>Подключить RP2040</button>
+      <button id="demo" class="secondary" disabled>Демо без платы</button>
+      <button id="stop" class="secondary" disabled>Остановить</button>
+      <button id="export" class="secondary" disabled>Сохранить замер</button>
+    </section>
+    <p id="message" role="alert">Для подключения выбери USB CDC-порт RP2040. Демо использует синтетические данные.</p>
+    <section class="cards" aria-label="Основные показатели">
+      <article><h2>Полезный поток</h2><strong id="sample-rate">—</strong><p><span id="payload-rate">—</span> · USB-поток <span id="wire-rate">—</span></p></article>
+      <article><h2>Средний уровень</h2><strong id="mean">—</strong><p id="mean-volts">Оценка напряжения по заданному Vref</p></article>
+      <article><h2>Разброс σ</h2><strong id="stddev">—</strong><p>Размах <span id="peak-to-peak">—</span> · <span id="stddev-volts">—</span></p></article>
+    </section>
+    <section class="settings" aria-label="Отображение">
+      <label><input id="drawing" type="checkbox" checked> Отрисовка</label>
+      <label><input id="auto-scale" type="checkbox" checked> Масштаб по сигналу</label>
+      <label>Vref, В <input id="vref" type="number" value="3.3" min="0.1" max="5" step="0.001"></label>
+      <span id="render-performance">— fps</span>
+    </section>
+    <section class="plots">
+      <article><h2>Сигнал <span>коды АЦП</span></h2><canvas id="trace" width="1000" height="320" aria-label="Последние отсчёты, диапазон min/max в каждом столбце"></canvas></article>
+      <article><h2>Распределение <span>число отсчётов</span></h2><canvas id="histogram" width="500" height="320" aria-label="Гистограмма кодов АЦП"></canvas></article>
+    </section>
+    <p class="caption" id="plot-caption">Графики: до 16 384 последних отсчётов. Статистика сверху: за последний интервал обновления.</p>
+    <section class="details">
+      <article><h2>Целостность потока</h2><dl>
+        <div><dt>Принято отсчётов</dt><dd id="total-samples">—</dd></div>
+        <div><dt>Принято блоков</dt><dd id="total-frames">—</dd></div>
+        <div><dt>Пропущено отсчётов между блоками</dt><dd id="missing-samples">—</dd></div>
+        <div><dt>Пропущено блоков</dt><dd id="missing-frames">—</dd></div>
+        <div><dt>Ошибки потока / дубликаты</dt><dd id="errors">—</dd></div>
+        <div><dt>Перезапуски / смены режима</dt><dd id="discontinuities">—</dd></div>
+      </dl></article>
+      <article><h2>Устройство и замер</h2><dl>
+        <div><dt>Источник</dt><dd id="source">—</dd></div>
+        <div><dt>Заданная частота АЦП</dt><dd id="nominal-rate">—</dd></div>
+        <div><dt>Переполнения FIFO с запуска устройства</dt><dd id="adc-overflows">—</dd></div>
+        <div><dt>Отброшено блоков с запуска устройства</dt><dd id="device-dropped">—</dd></div>
+        <div><dt>Пик очереди / обработка стратегии</dt><dd id="processing">—</dd></div>
+        <div><dt>Длительность приёма</dt><dd id="elapsed">—</dd></div>
+      </dl></article>
+    </section>
+    <footer>σ включает шум и пульсации. Vref не калибрует АЦП. Потери внутри FIFO имеют неизвестный размер.<br><span id="build">Версия сборки загружается…</span></footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

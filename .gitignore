@@ -4,3 +4,4 @@
 *.bin
 *.csv
 __pycache__/
+/.tools/

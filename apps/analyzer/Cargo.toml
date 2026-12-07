@@ -1,0 +1,21 @@
+[package]
+name = "eadc-analyzer"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+eadc-protocol = { path = "../../crates/protocol" }
+eadc-analysis = { path = "../../crates/analysis" }
+wasm-bindgen = "=0.2.106"
+web-sys = { version = "=0.3.83", features = ["CanvasRenderingContext2d", "HtmlCanvasElement"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
