@@ -5,7 +5,7 @@ cd "$repo_dir"
 cargo fmt --all -- --check
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
-for firmware in nucleo-u031r8 esp32c3 rp2040; do
+for firmware in nucleo-u031r8 esp32c3 rp2040 usb-bench; do
   (
     cd "firmware/$firmware"
     cargo fmt -- --check
@@ -15,8 +15,16 @@ for firmware in nucleo-u031r8 esp32c3 rp2040; do
       cargo clippy --release --locked --features rate-500k -- -D warnings
       cargo build --release --locked --features rate-500k
     fi
+    if [[ "$firmware" == usb-bench ]]; then
+      cargo clippy --release --locked --features tx-4096 -- -D warnings
+      cargo build --release --locked --features tx-4096
+    fi
   )
 done
+cargo fmt --manifest-path apps/usb-bench/Cargo.toml -- --check
+cargo test --manifest-path apps/usb-bench/Cargo.toml --locked
+cargo clippy --manifest-path apps/usb-bench/Cargo.toml --all-targets --locked -- -D warnings
+cargo build --manifest-path apps/usb-bench/Cargo.toml --release --locked
 cargo fmt --manifest-path apps/analyzer/Cargo.toml -- --check
 cargo test --manifest-path apps/analyzer/Cargo.toml --locked
 cargo clippy --manifest-path apps/analyzer/Cargo.toml --target wasm32-unknown-unknown --release --locked -- -D warnings
