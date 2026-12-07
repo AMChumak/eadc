@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/protocol", "crates/pipeline", "crates/analysis"]
-exclude = ["firmware/esp32c3", "firmware/rp2040", "apps/analyzer"]
+members = ["crates/protocol", "crates/pipeline", "crates/analysis", "crates/generator"]
+exclude = ["firmware/esp32c3", "firmware/nucleo-u031r8", "firmware/rp2040", "apps/analyzer"]
 
 [workspace.package]
 edition = "2021"

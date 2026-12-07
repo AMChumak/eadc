@@ -10,6 +10,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "eadc-generator-core"
+version = "0.1.0"
+
+[[package]]
 name = "eadc-pipeline"
 version = "0.1.0"
 dependencies = [
