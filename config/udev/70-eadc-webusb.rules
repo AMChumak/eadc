@@ -1,0 +1,2 @@
+# EADC RP2040 vendor bulk benchmark, restricted to this firmware's serial.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1209", ATTR{idProduct}=="0002", ATTR{serial}=="EADC-BULK-001", GROUP="plugdev", MODE="0660"
