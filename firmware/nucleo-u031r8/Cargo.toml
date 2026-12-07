@@ -1,0 +1,27 @@
+[package]
+name = "eadc-dac-generator"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+
+[workspace]
+
+[dependencies]
+eadc-generator-core = { path = "../../crates/generator" }
+stm32-metapac = { version = "=21.0.0", features = ["stm32u031r8", "rt"] }
+cortex-m = { version = "=0.7.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "=0.7.5"
+critical-section = "=1.2.0"
+rtt-target = "=0.6.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = 2
+
+[[bin]]
+name = "eadc-dac-generator"
+path = "src/main.rs"
+test = false
+bench = false
