@@ -18,8 +18,8 @@ cargo build --release --locked
 Прошивка после подтверждения платы и подключения USB:
 
 ```sh
-cargo install espflash --version 4.2.0 --locked
-cargo run --release --locked
+cargo install espflash --version 4.2.0 --locked --root ../../.tools
+PATH="$PWD/../../.tools/bin:$PATH" cargo run --release --locked
 ```
 
 Runner передаёт ELF в `espflash`, который формирует образ, записывает flash
