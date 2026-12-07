@@ -1,7 +1,8 @@
 export class UsbTransport {
-  constructor(device, stopBytes) {
+  constructor(device, stopBytes, transferInBytes) {
     this.device = device;
     this.stopBytes = stopBytes;
+    this.transferInBytes = transferInBytes;
     this.opened = false;
     this.claimed = false;
   }
@@ -23,7 +24,7 @@ export class UsbTransport {
     this.outEndpoint = alternate.endpoints.find(e => e.type === 'bulk' && e.direction === 'out').endpointNumber;
   }
   async read() {
-    const result = await this.device.transferIn(this.inEndpoint, 16384);
+    const result = await this.device.transferIn(this.inEndpoint, this.transferInBytes);
     if (result.status !== 'ok' || !result.data) throw new Error(`USB IN: ${result.status}`);
     return new Uint8Array(result.data.buffer, result.data.byteOffset, result.data.byteLength);
   }
@@ -46,6 +47,6 @@ export class UsbTransport {
     return { vendor_id: this.device.vendorId, product_id: this.device.productId,
       manufacturer: this.device.manufacturerName, product: this.device.productName,
       serial: this.device.serialNumber, interface_number: this.interfaceNumber,
-      in_endpoint: this.inEndpoint, out_endpoint: this.outEndpoint, transfer_in_bytes: 16384 };
+      in_endpoint: this.inEndpoint, out_endpoint: this.outEndpoint, transfer_in_bytes: this.transferInBytes };
   }
 }

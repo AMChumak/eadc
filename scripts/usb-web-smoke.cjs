@@ -109,7 +109,7 @@ const path = require('node:path');
       window.fakeUsb = {
         vendorId: 0x1209, productId: 2, manufacturerName: 'EADC laboratory',
         productName: 'EADC USB Bulk Bench', serialNumber: 'EADC-BULK-001',
-        configuration: null, closed: false, claimed: false, stopped: false, queue: [],
+        configuration: null, closed: false, claimed: false, stopped: false, queue: [], requestedLengths: [],
         async open() { this.closed = false; },
         async selectConfiguration() { this.configuration = { interfaces: [{ interfaceNumber: 0,
           alternates: [{ interfaceClass: 0xff, endpoints: [
@@ -126,7 +126,8 @@ const path = require('node:path');
           else throw Error('Wrong OUT command');
           return { status: 'ok', bytesWritten: bytes.length };
         },
-        async transferIn() {
+        async transferIn(_ep, length) {
+          this.requestedLengths.push(length);
           await new Promise(resolve => setTimeout(resolve, 3));
           if (!this.queue.length) {
             const bytes = window.fixtureFrame(this.id, this.seq++);
@@ -142,6 +143,7 @@ const path = require('node:path');
       }});
     });
     await page.selectOption('#transport', 'usb');
+    await page.selectOption('#transfer-in', '4096');
     await page.click('#start');
     await page.waitForFunction(() => document.getElementById('status').textContent === 'Готово', null, { timeout: 10000 });
     const usbPromise = page.waitForEvent('download');
@@ -150,11 +152,14 @@ const path = require('node:path');
     for await (const chunk of await (await usbPromise).createReadStream()) usbJson += chunk;
     const usbResult = JSON.parse(usbJson);
     assert.equal(usbResult.transport, 'WebUSB vendor bulk');
+    assert.equal(usbResult.options.transfer_in_bytes, 4096);
+    assert.equal(usbResult.device_info.transfer_in_bytes, 4096);
     assert.equal(usbResult.trials[0].valid, true);
     assert(usbResult.trials[0].counts.frames > 10);
     assert.equal(await page.evaluate(() => window.fakeUsb.claimed), true);
     assert.equal(await page.evaluate(() => window.fakeUsb.stopped), true);
     assert.equal(await page.evaluate(() => window.fakeUsb.closed), true);
+    assert.deepEqual(await page.evaluate(() => [...new Set(window.fakeUsb.requestedLengths)]), [4096]);
     assert.deepEqual(errors, []);
     console.log('PASS: WebSerial and WebUSB mocks, fragmented frames, CRC/sequence, reports, SVG, close');
   } finally { await browser.close(); }

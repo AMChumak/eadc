@@ -15,13 +15,16 @@ function busy(value) {
   $('start').disabled = value || !supported;
   $('stop').disabled = !value;
   for (const id of ['transport', 'warmup', 'seconds', 'repeat']) $(id).disabled = value;
+  $('transfer-in').disabled = value || $('transport').value !== 'usb';
 }
 function options() {
   const warmup = Number($('warmup').value), seconds = Number($('seconds').value), repeat = Number($('repeat').value);
   if (!Number.isInteger(warmup) || warmup < 1 || warmup > 30 ||
       !Number.isInteger(seconds) || seconds < 1 || seconds > 300 ||
       !Number.isInteger(repeat) || repeat < 1 || repeat > 20) throw new Error('Проверь длительность и число повторов');
-  return { warmup_s: warmup, seconds, repeat };
+  const transferInBytes = Number($('transfer-in').value);
+  if (![1024, 4096, 16384, 65536].includes(transferInBytes)) throw new Error('Недопустимый размер transferIn');
+  return { warmup_s: warmup, seconds, repeat, transfer_in_bytes: $('transport').value === 'usb' ? transferInBytes : null };
 }
 function nonce() { return crypto.getRandomValues(new Uint32Array(1))[0]; }
 function updateLive(snap, seconds) {
@@ -131,7 +134,7 @@ async function run() {
       activeTransport = new SerialTransport(port);
     } else {
       const device = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x1209, productId: 0x0002 }] });
-      activeTransport = new UsbTransport(device, stop_command());
+      activeTransport = new UsbTransport(device, stop_command(), opt.transfer_in_bytes);
     }
     await activeTransport.open();
     result = { schema: 'eadc-usb-browser-bench-v1', captured_at: new Date().toISOString(),
@@ -175,7 +178,7 @@ $('transport').onchange = () => {
 };
 $('start').onclick = () => void run();
 $('stop').onclick = () => { stopRequested = true; void activeTransport?.abort(); };
-const prefix = () => result.transport.startsWith('WebUSB') ? 'webusb' : 'webserial';
+const prefix = () => result.transport.startsWith('WebUSB') ? `webusb-r${result.options.transfer_in_bytes}` : 'webserial';
 $('save-json').onclick = () => download(`eadc-usb-${prefix()}-${Date.now()}.json`, JSON.stringify(result, null, 2), 'application/json');
 $('save-csv').onclick = () => download(`eadc-usb-${prefix()}-${Date.now()}.csv`, csv(), 'text/csv');
 $('save-svg').onclick = () => {
