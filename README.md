@@ -74,7 +74,8 @@ CSV, SVG-график и Markdown-отчёт. Этот эксперимент и
 Для сравнения браузерных API есть [USB-бенчмарк Rust/Wasm](apps/usb-bench-web/README.md)
 с WebSerial и WebUSB, а также отдельная [прошивка vendor bulk](firmware/usb-bench/README.md).
 Оба браузерных транспорта используют один декодер и метрики. Аппаратные
-результаты этого сравнения пока не получены; [методика](docs/experiments/0003-web-transports.md).
+результаты: WebSerial 0,831 МБ/с, WebUSB 0,766 МБ/с payload, все шесть
+прогонов валидны; [условия и выводы](docs/experiments/0003-web-transports.md).
 
 | Каталог | Назначение |
 |---|---|
