@@ -216,3 +216,77 @@ device_payload_progress — продвижение отправителя, а н
     root.present()?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::metrics::{Counters, Interval};
+    #[test]
+    fn completed_measurement_writes_reusable_report_files() {
+        let out = std::env::temp_dir().join(format!("eadc-usb-report-test-{}", crate::unix_ms()));
+        fs::create_dir(&out).unwrap();
+        let options = Options {
+            port: "synthetic".into(),
+            seconds: 1.0,
+            warmup: 0.0,
+            repeat: 1,
+            out: out.clone(),
+            label: "test".into(),
+        };
+        let trial = Trial {
+            trial: 1,
+            stream_id: 7,
+            elapsed_s: 1.0,
+            complete: true,
+            integrity_ok: true,
+            error: None,
+            counts: Counters {
+                frames: 10,
+                wire_bytes: 42_240,
+                ..Counters::default()
+            },
+            device: None,
+            payload_bytes_per_s: 40_960.0,
+            wire_bytes_per_s: 42_240.0,
+            minimum_full_interval_payload_bytes_per_s: Some(40_960.0),
+            header_errors: 0,
+            payload_errors: 0,
+            discarded_bytes: 0,
+            trailing_partial_bytes: 0,
+            read_calls: 10,
+            read_timeouts: 0,
+            maximum_read_gap_ms: 10.0,
+            validation_wall_fraction: 0.1,
+            device_would_block_delta: 0,
+            device_write_calls_delta: 10,
+            device_max_poll_gap_us: 10,
+            device_payload_progress_bytes_per_s: Some(40_960.0),
+            intervals: vec![Interval {
+                trial: 1,
+                elapsed_s: 1.0,
+                interval_s: 1.0,
+                payload_bytes: 40_960,
+                wire_bytes: 42_240,
+                payload_bytes_per_s: 40_960.0,
+                wire_bytes_per_s: 42_240.0,
+                frames: 10,
+                missing_frames: 0,
+                partial_interval: false,
+            }],
+        };
+        write(&options, &[trial]).unwrap();
+        assert!(fs::read_to_string(out.join("throughput.svg"))
+            .unwrap()
+            .contains("<svg"));
+        assert!(fs::read_to_string(out.join("intervals.csv"))
+            .unwrap()
+            .contains("40960.000"));
+        assert!(fs::read_to_string(out.join("report.md"))
+            .unwrap()
+            .contains("Успешных прогонов: 1"));
+        assert!(fs::read_to_string(out.join("summary.json"))
+            .unwrap()
+            .contains("\"all_trials_valid\": true"));
+        fs::remove_dir_all(out).unwrap();
+    }
+}
