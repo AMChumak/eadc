@@ -317,9 +317,10 @@ mod tests {
     fn report_separates_current_filter_from_whole_recording() {
         let mut session = Session::new(0.0);
         let mut packet = Packet::new();
-        for (sequence, first_sample, flags, code) in
-            [(0, 0, 0, 100), (1, 2, eadc_protocol::STRATEGY_EMA_QUARTER, 200)]
-        {
+        for (sequence, first_sample, flags, code) in [
+            (0, 0, 0, 100),
+            (1, 2, eadc_protocol::STRATEGY_EMA_QUARTER, 200),
+        ] {
             packet
                 .encode(
                     Header {
@@ -341,6 +342,9 @@ mod tests {
         assert_eq!(report.mode_samples, 2.0);
         assert_eq!(report.mode_mean, 200.0);
         assert_eq!(report.recording_mean, 150.0);
-        assert_eq!(report.flags & eadc_protocol::STRATEGY_MASK, eadc_protocol::STRATEGY_EMA_QUARTER);
+        assert_eq!(
+            report.flags & eadc_protocol::STRATEGY_MASK,
+            eadc_protocol::STRATEGY_EMA_QUARTER
+        );
     }
 }
