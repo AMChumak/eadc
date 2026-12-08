@@ -30,7 +30,7 @@ with open(sys.argv[1], 'w', encoding='utf-8') as output:
         'rustc': command('rustc', '--version'),
         'wasm_bindgen': '0.2.106',
         'profile': 'release',
-        'protocol_versions': [1, 2],
+        'protocol_versions': [1, 2, 3],
     }, output, ensure_ascii=False, indent=2)
 PY
 printf 'Готово. Запуск: python3 -m http.server 8080 --bind 127.0.0.1 --directory apps/analyzer/dist\n'

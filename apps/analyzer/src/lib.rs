@@ -15,6 +15,7 @@ pub struct Session {
     previous_ms: f64,
     started_ms: f64,
     max_processing_us: u32,
+    peak_processing_us: u32,
     demo_ms: f64,
     demo_fraction: f64,
     demo_index: u64,
@@ -36,6 +37,7 @@ impl Session {
             previous_ms: now_ms,
             started_ms: now_ms,
             max_processing_us: 0,
+            peak_processing_us: 0,
             demo_ms: now_ms,
             demo_fraction: 0.0,
             demo_index: 0,
@@ -49,8 +51,10 @@ impl Session {
         self.bytes += bytes.len() as u64;
         let analyzer = &mut self.analyzer;
         let max_processing_us = &mut self.max_processing_us;
+        let peak_processing_us = &mut self.peak_processing_us;
         self.decoder.feed(bytes, |frame| {
             *max_processing_us = (*max_processing_us).max(frame.header.processing_us);
+            *peak_processing_us = (*peak_processing_us).max(frame.header.processing_us);
             analyzer.accept(frame);
         });
     }
@@ -136,11 +140,21 @@ impl Session {
             } else {
                 0
             },
+            protocol_version: if h.service_timing.is_some() {
+                eadc_protocol::TIMED_PACKED12_VERSION
+            } else if self.analyzer.last_header.is_some() {
+                h.sample_format.version()
+            } else {
+                0
+            },
+            service_previous_us: h.service_timing.unwrap_or_default().previous_us,
+            service_peak_us: h.service_timing.unwrap_or_default().peak_us,
             device_dropped: h.dropped_blocks,
             adc_overflows: h.adc_overflows,
             flags: h.flags,
             queue_high_water: h.queue_high_water,
             max_processing_us: self.max_processing_us,
+            peak_processing_us: self.peak_processing_us,
         };
         self.max_processing_us = 0;
         self.previous_ms = now_ms;
@@ -188,11 +202,15 @@ pub struct Report {
     pub source: u8,
     pub nominal_rate: u32,
     pub sample_format_version: u8,
+    pub protocol_version: u8,
+    pub service_previous_us: u16,
+    pub service_peak_us: u16,
     pub device_dropped: u32,
     pub adc_overflows: u32,
     pub flags: u16,
     pub queue_high_water: u16,
     pub max_processing_us: u32,
+    pub peak_processing_us: u32,
 }
 
 #[cfg(test)]
@@ -246,5 +264,32 @@ mod tests {
         assert_eq!(r.samples, 4.0);
         assert_eq!(r.rejected, 0.0);
         assert_eq!(r.recording_peak_to_peak, 4095);
+    }
+
+    #[test]
+    fn timed_frame_reports_service_and_cumulative_processing_peak() {
+        let mut s = Session::new(0.0);
+        let mut packet = Packet::new();
+        packet
+            .encode(
+                Header {
+                    sample_rate: 500_000,
+                    sample_format: eadc_protocol::SampleFormat::Packed12,
+                    processing_us: 24,
+                    service_timing: Some(eadc_protocol::ServiceTiming {
+                        previous_us: 145,
+                        peak_us: 180,
+                    }),
+                    ..Header::default()
+                },
+                &[1024, 2048],
+            )
+            .unwrap();
+        s.feed(packet.as_bytes());
+        let r = s.report(1000.0);
+        assert_eq!(r.protocol_version, 3);
+        assert_eq!(r.sample_format_version, 2);
+        assert_eq!((r.service_previous_us, r.service_peak_us), (145, 180));
+        assert_eq!(r.peak_processing_us, 24);
     }
 }

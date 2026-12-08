@@ -37,6 +37,9 @@ function updateMetrics(m) {
     'sample-format': m.sample_format_version === 2 ? '12 бит, упаковка по 2 отсчёта' : m.sample_format_version === 1 ? '16 бит на отсчёт' : '—',
     'adc-overflows': number(m.adc_overflows), 'device-dropped': number(m.device_dropped),
     processing: `${m.queue_high_water} блоков / ≤ ${m.max_processing_us} мкс`,
+    service: m.protocol_version >= 3
+      ? `${number(m.service_peak_us)} мкс / 1 024 мкс · стратегия ≤ ${number(m.peak_processing_us)} мкс`
+      : 'Нет телеметрии в прошивке',
     elapsed: `${number(m.elapsed_s, 1)} с`,
   };
   for (const [id, value] of Object.entries(values)) $(id).textContent = value;
