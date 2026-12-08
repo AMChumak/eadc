@@ -13,6 +13,8 @@ pub const FLAG_PROCESS_ON_USB_CORE: u16 = 2;
 /// Bits 8..15 encode the processing strategy in timed v3 frames.
 pub const STRATEGY_MASK: u16 = 0xff00;
 pub const STRATEGY_MOVING_AVERAGE_16: u16 = 0x0100;
+pub const STRATEGY_EMA_QUARTER: u16 = 0x0200;
+pub const STRATEGY_EMA_SIXTEENTH: u16 = 0x0300;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
@@ -240,11 +242,12 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
         service_timing,
     };
     let allowed_flags = if b[4] == TIMED_PACKED12_VERSION {
-        FLAG_TIMELINE_UNCERTAIN | FLAG_PROCESS_ON_USB_CORE | STRATEGY_MOVING_AVERAGE_16
+        FLAG_TIMELINE_UNCERTAIN | FLAG_PROCESS_ON_USB_CORE | STRATEGY_MASK
     } else {
         FLAG_TIMELINE_UNCERTAIN
     };
-    if header.flags & !allowed_flags != 0 {
+    if header.flags & !allowed_flags != 0 || (header.flags & STRATEGY_MASK) > STRATEGY_EMA_SIXTEENTH
+    {
         return Err(Error::Header);
     }
     if header.sample_count == 0
@@ -545,6 +548,29 @@ mod tests {
             ),
             Err(Error::Header)
         );
+    }
+
+    #[test]
+    fn timed_frames_identify_both_ema_modes_and_reject_unknown_mode() {
+        let mut packet = Packet::new();
+        for flag in [STRATEGY_EMA_QUARTER, STRATEGY_EMA_SIXTEENTH] {
+            packet
+                .encode(
+                    Header {
+                        sample_rate: 500_000,
+                        sample_format: SampleFormat::Packed12,
+                        flags: flag,
+                        service_timing: Some(ServiceTiming::default()),
+                        ..Header::default()
+                    },
+                    &[123, 456],
+                )
+                .unwrap();
+            assert_eq!(decode(packet.as_bytes()).unwrap().header.flags, flag);
+        }
+        let mut invalid = packet.as_bytes().to_vec();
+        invalid[7] = 4;
+        assert_eq!(parse_header(&invalid), Err(Error::Header));
     }
 
     #[test]

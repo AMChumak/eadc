@@ -3,12 +3,18 @@
 
 use eadc_protocol::{Header, Source, FLAG_TIMELINE_UNCERTAIN};
 
+mod runtime;
+pub use runtime::{ButtonDebouncer, FilterMode, SwitchableFilter};
+
 /// A strategy owns its history. Called exactly once for EVERY captured block,
 /// even if transport has no free packet. Future strategies must preserve length
 /// or introduce a new protocol format/rate contract explicitly.
 pub trait Strategy {
     fn process(&mut self, samples: &mut [u16]);
     fn discontinuity(&mut self) {}
+    fn strategy_flag(&self) -> u16 {
+        0
+    }
 }
 
 #[derive(Default)]
@@ -41,6 +47,10 @@ impl Strategy for MovingAverage16 {
 
     fn discontinuity(&mut self) {
         *self = Self::default();
+    }
+
+    fn strategy_flag(&self) -> u16 {
+        eadc_protocol::STRATEGY_MOVING_AVERAGE_16
     }
 }
 
