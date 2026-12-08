@@ -1,0 +1,52 @@
+{
+  "schema": "eadc-measurement-v1",
+  "captured_at": "2026-12-08T05:36:48.288Z",
+  "build": {
+    "commit": "a859a35f3d2b6e1477dbf9f11033549f7ce6c964",
+    "dirty": false,
+    "built_at": "2026-12-08T05:25:54.543743+00:00",
+    "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)",
+    "wasm_bindgen": "0.2.106",
+    "profile": "release",
+    "protocol_versions": [
+      1,
+      2
+    ]
+  },
+  "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 YaBrowser/26.4.0.0 Safari/537.36",
+  "vref_assumed": 3.3,
+  "drawing": false,
+  "auto_scale": false,
+  "metrics": {
+    "elapsed_s": 62.21210000000149,
+    "bytes_per_s": 679243.6975640464,
+    "samples_per_s": 387226.890804791,
+    "average_samples_per_s": 500197.4856981078,
+    "average_bytes_per_s": 801108.835740938,
+    "frames": 60778,
+    "samples": 31118336,
+    "bytes": 49838663,
+    "missing_samples": 0,
+    "missing_frames": 0,
+    "discontinuities": 0,
+    "duplicates": 0,
+    "rejected": 0,
+    "discarded_bytes": 0,
+    "mean": 2055.8313802083376,
+    "stddev": 2.6014144799344767,
+    "peak_to_peak": 19,
+    "interval_samples": 4608,
+    "recording_mean": 2055.713897073734,
+    "recording_stddev": 2.646509511108109,
+    "recording_peak_to_peak": 32,
+    "source": 0,
+    "nominal_rate": 500000,
+    "sample_format_version": 2,
+    "device_dropped": 1051,
+    "adc_overflows": 0,
+    "flags": 0,
+    "queue_high_water": 7,
+    "max_processing_us": 0
+  },
+  "note": "Итоговые recording_* показатели относятся ко всему приёму; mean/stddev — к последнему интервалу. Настройки генератора и проводки вне приложения нужно записать отдельно."
+}
