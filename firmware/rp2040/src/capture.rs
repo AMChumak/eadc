@@ -1,7 +1,7 @@
 //! Source-specific DMA scheduling. Processing and transport queues are independent.
 use crate::config::{BLOCK_SAMPLES, QUEUE_SLOTS, SAMPLE_FORMAT, SAMPLE_RATE};
 use eadc_pipeline::{Strategy, Timeline};
-use eadc_protocol::{Packet, Source};
+use eadc_protocol::{Packet, ServiceTiming, Source};
 use heapless::spsc::{Consumer, Producer};
 use rp2040_hal::{
     adc::AdcFifo,
@@ -29,6 +29,7 @@ pub fn run<S: Strategy>(
         .write_next(b);
     let mut timeline = Timeline::default();
     let mut high_water = 0;
+    let mut service_timing = ServiceTiming::default();
     fifo.resume();
 
     loop {
@@ -45,6 +46,9 @@ pub fn run<S: Strategy>(
         header.sample_format = SAMPLE_FORMAT;
         header.capture_end_us = capture_end_us;
         header.processing_us = processing_us;
+        if SAMPLE_FORMAT == eadc_protocol::SampleFormat::Packed12 {
+            header.service_timing = Some(service_timing);
+        }
         if let Some(packet) = free.dequeue() {
             high_water = high_water.max(ready.len() + 1);
             header.queue_high_water = high_water as u16;
@@ -62,5 +66,11 @@ pub fn run<S: Strategy>(
         // The other DMA channel has been collecting while this block was serviced.
         // Requeue only the buffer whose transfer has finished; HAL adds DMA fences.
         transfer = next.write_next(completed);
+        let service_us = timer
+            .get_counter_low()
+            .wrapping_sub(capture_end_us)
+            .min(u16::MAX as u32) as u16;
+        service_timing.previous_us = service_us;
+        service_timing.peak_us = service_timing.peak_us.max(service_us);
     }
 }
