@@ -1,5 +1,5 @@
 //! Source-specific DMA scheduling. Processing and transport queues are independent.
-use crate::config::{BLOCK_SAMPLES, QUEUE_SLOTS, SAMPLE_FORMAT, SAMPLE_RATE};
+use crate::config::{BLOCK_SAMPLES, QUEUE_SLOTS, SAMPLE_FORMAT, SAMPLE_RATE, STRATEGY_FLAG};
 use eadc_pipeline::{Strategy, Timeline};
 use eadc_protocol::{Packet, ServiceTiming, Source};
 use heapless::spsc::{Consumer, Producer};
@@ -44,6 +44,7 @@ pub fn run<S: Strategy>(
         let processing_us = timer.get_counter_low().wrapping_sub(start);
         let mut header = timeline.next(BLOCK_SAMPLES, SAMPLE_RATE, Source::Adc);
         header.sample_format = SAMPLE_FORMAT;
+        header.flags |= STRATEGY_FLAG;
         header.capture_end_us = capture_end_us;
         header.processing_us = processing_us;
         if SAMPLE_FORMAT == eadc_protocol::SampleFormat::Packed12 {

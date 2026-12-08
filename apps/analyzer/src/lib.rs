@@ -16,6 +16,7 @@ pub struct Session {
     started_ms: f64,
     max_processing_us: u32,
     peak_processing_us: u32,
+    peak_observed_service_us: u16,
     demo_ms: f64,
     demo_fraction: f64,
     demo_index: u64,
@@ -38,6 +39,7 @@ impl Session {
             started_ms: now_ms,
             max_processing_us: 0,
             peak_processing_us: 0,
+            peak_observed_service_us: 0,
             demo_ms: now_ms,
             demo_fraction: 0.0,
             demo_index: 0,
@@ -52,9 +54,13 @@ impl Session {
         let analyzer = &mut self.analyzer;
         let max_processing_us = &mut self.max_processing_us;
         let peak_processing_us = &mut self.peak_processing_us;
+        let peak_observed_service_us = &mut self.peak_observed_service_us;
         self.decoder.feed(bytes, |frame| {
             *max_processing_us = (*max_processing_us).max(frame.header.processing_us);
             *peak_processing_us = (*peak_processing_us).max(frame.header.processing_us);
+            if let Some(timing) = frame.header.service_timing {
+                *peak_observed_service_us = (*peak_observed_service_us).max(timing.previous_us);
+            }
             analyzer.accept(frame);
         });
     }
@@ -149,6 +155,7 @@ impl Session {
             },
             service_previous_us: h.service_timing.unwrap_or_default().previous_us,
             service_peak_us: h.service_timing.unwrap_or_default().peak_us,
+            peak_observed_service_us: self.peak_observed_service_us,
             device_dropped: h.dropped_blocks,
             adc_overflows: h.adc_overflows,
             flags: h.flags,
@@ -205,6 +212,7 @@ pub struct Report {
     pub protocol_version: u8,
     pub service_previous_us: u16,
     pub service_peak_us: u16,
+    pub peak_observed_service_us: u16,
     pub device_dropped: u32,
     pub adc_overflows: u32,
     pub flags: u16,
@@ -290,6 +298,7 @@ mod tests {
         assert_eq!(r.protocol_version, 3);
         assert_eq!(r.sample_format_version, 2);
         assert_eq!((r.service_previous_us, r.service_peak_us), (145, 180));
+        assert_eq!(r.peak_observed_service_us, 145);
         assert_eq!(r.peak_processing_us, 24);
     }
 }

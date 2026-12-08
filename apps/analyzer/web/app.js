@@ -35,10 +35,11 @@ function updateMetrics(m) {
     source: m.source === 0 ? 'АЦП RP2040' : m.source === 1 ? 'Синтетический (демо)' : 'Ожидание данных',
     'nominal-rate': `${number(m.nominal_rate)} отсч./с`,
     'sample-format': m.sample_format_version === 2 ? '12 бит, упаковка по 2 отсчёта' : m.sample_format_version === 1 ? '16 бит на отсчёт' : '—',
+    strategy: (m.flags & 0xff00) === 0x0100 ? 'Скользящее среднее, 16 отсчётов' : 'Проходная',
     'adc-overflows': number(m.adc_overflows), 'device-dropped': number(m.device_dropped),
     processing: `${m.queue_high_water} блоков / ≤ ${m.max_processing_us} мкс`,
     service: m.protocol_version >= 3
-      ? `${number(m.service_peak_us)} мкс / 1 024 мкс · стратегия ≤ ${number(m.peak_processing_us)} мкс`
+      ? `${number(m.peak_observed_service_us)} мкс в замере / 1 024 мкс · стратегия ≤ ${number(m.peak_processing_us)} мкс`
       : 'Нет телеметрии в прошивке',
     elapsed: `${number(m.elapsed_s, 1)} с`,
   };

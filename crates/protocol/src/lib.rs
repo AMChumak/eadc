@@ -9,6 +9,9 @@ pub const HEADER_LEN: usize = 48;
 pub const MAX_SAMPLES: usize = 512;
 pub const MAX_FRAME_LEN: usize = HEADER_LEN + 2 * MAX_SAMPLES + 4;
 pub const FLAG_TIMELINE_UNCERTAIN: u16 = 1;
+/// Bits 8..15 encode the processing strategy in timed v3 frames.
+pub const STRATEGY_MASK: u16 = 0xff00;
+pub const STRATEGY_MOVING_AVERAGE_16: u16 = 0x0100;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
@@ -235,7 +238,12 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
         queue_high_water: u16::from_le_bytes(b[42..44].try_into().unwrap()),
         service_timing,
     };
-    if header.flags & !FLAG_TIMELINE_UNCERTAIN != 0 {
+    let allowed_flags = if b[4] == TIMED_PACKED12_VERSION {
+        FLAG_TIMELINE_UNCERTAIN | STRATEGY_MOVING_AVERAGE_16
+    } else {
+        FLAG_TIMELINE_UNCERTAIN
+    };
+    if header.flags & !allowed_flags != 0 {
         return Err(Error::Header);
     }
     if header.sample_count == 0
@@ -486,6 +494,7 @@ mod tests {
                 Header {
                     sample_rate: 500_000,
                     sample_format: SampleFormat::Packed12,
+                    flags: STRATEGY_MOVING_AVERAGE_16,
                     service_timing: Some(timing),
                     ..Header::default()
                 },
@@ -497,6 +506,10 @@ mod tests {
         assert_eq!(
             decode(timed.as_bytes()).unwrap().header.service_timing,
             Some(timing)
+        );
+        assert_eq!(
+            decode(timed.as_bytes()).unwrap().header.flags & STRATEGY_MASK,
+            STRATEGY_MOVING_AVERAGE_16
         );
 
         let old = packet(7);

@@ -4,6 +4,11 @@ pub const BLOCK_SAMPLES: usize = eadc_protocol::MAX_SAMPLES;
 pub const PACKET_POOL: usize = 8;
 pub const QUEUE_SLOTS: usize = PACKET_POOL + 1;
 
+#[cfg(not(feature = "moving-average-16"))]
+pub const STRATEGY_FLAG: u16 = 0;
+#[cfg(feature = "moving-average-16")]
+pub const STRATEGY_FLAG: u16 = eadc_protocol::STRATEGY_MOVING_AVERAGE_16;
+
 #[cfg(not(feature = "packed12"))]
 pub const SAMPLE_FORMAT: eadc_protocol::SampleFormat = eadc_protocol::SampleFormat::U16;
 #[cfg(feature = "packed12")]

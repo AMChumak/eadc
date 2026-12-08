@@ -1,5 +1,5 @@
 //! Host-side analysis without any dependency on browser, serial API, or plotting.
-use eadc_protocol::{Frame, Header};
+use eadc_protocol::{Frame, Header, STRATEGY_MASK};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -84,6 +84,7 @@ impl Analyzer {
                 || h.source != last.source
                 || h.sample_rate != last.sample_rate
                 || h.sample_format != last.sample_format
+                || h.flags & STRATEGY_MASK != last.flags & STRATEGY_MASK
             {
                 self.discontinuities += 1;
                 self.recent.clear();
@@ -145,7 +146,7 @@ impl Analyzer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eadc_protocol::{decode, Packet, SampleFormat};
+    use eadc_protocol::{decode, Packet, SampleFormat, ServiceTiming, STRATEGY_MOVING_AVERAGE_16};
 
     #[test]
     fn known_dc_noise_statistics() {
@@ -228,5 +229,33 @@ mod tests {
             ));
         }
         assert_eq!(results[0], results[1]);
+    }
+
+    #[test]
+    fn strategy_change_resets_recent_signal_without_counting_loss() {
+        let mut analyzer = Analyzer::new(8);
+        let mut packet = Packet::new();
+        for (sequence, first_sample, flags, value) in
+            [(0, 0, 0, 100), (1, 2, STRATEGY_MOVING_AVERAGE_16, 200)]
+        {
+            packet
+                .encode(
+                    Header {
+                        sequence,
+                        first_sample,
+                        flags,
+                        sample_rate: 500_000,
+                        sample_format: SampleFormat::Packed12,
+                        service_timing: Some(ServiceTiming::default()),
+                        ..Header::default()
+                    },
+                    &[value, value],
+                )
+                .unwrap();
+            analyzer.accept(decode(packet.as_bytes()).unwrap());
+        }
+        assert_eq!((analyzer.discontinuities, analyzer.missing_samples), (1, 0));
+        assert_eq!(analyzer.histogram()[100], 0);
+        assert_eq!(analyzer.histogram()[200], 2);
     }
 }

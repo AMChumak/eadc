@@ -6,7 +6,6 @@ mod config;
 mod transport;
 
 use cortex_m::singleton;
-use eadc_pipeline::Passthrough;
 use eadc_protocol::Packet;
 use heapless::spsc::Queue;
 use rp2040_hal::{
@@ -85,6 +84,10 @@ fn main() -> ! {
     let mut multicore = Multicore::new(&mut p.PSM, &mut p.PPB, &mut sio.fifo);
     multicore.cores()[1]
         .spawn(CORE1_STACK.take().unwrap(), move || {
+            #[cfg(feature = "moving-average-16")]
+            let strategy = eadc_pipeline::MovingAverage16::default();
+            #[cfg(not(feature = "moving-average-16"))]
+            let strategy = eadc_pipeline::Passthrough;
             let fifo = adc
                 .build_fifo()
                 .clock_divider(config::ADC_DIV_INT, 0)
@@ -96,7 +99,7 @@ fn main() -> ! {
                 (dma.ch0, dma.ch1),
                 (a, b),
                 timer,
-                Passthrough,
+                strategy,
                 free,
                 ready,
             );

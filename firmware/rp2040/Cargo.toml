@@ -10,6 +10,7 @@ rust-version = "1.91"
 default = []
 rate-500k = []
 packed12 = []
+moving-average-16 = ["packed12"]
 
 [dependencies]
 eadc-protocol = { path = "../../crates/protocol" }

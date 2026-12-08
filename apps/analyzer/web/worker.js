@@ -9,7 +9,7 @@ const fields = [
   'discarded_bytes', 'mean', 'stddev', 'peak_to_peak', 'interval_samples',
   'recording_mean', 'recording_stddev', 'recording_peak_to_peak', 'source',
   'nominal_rate', 'sample_format_version', 'protocol_version', 'device_dropped', 'adc_overflows', 'flags', 'queue_high_water',
-  'max_processing_us', 'peak_processing_us', 'service_previous_us', 'service_peak_us',
+  'max_processing_us', 'peak_processing_us', 'service_previous_us', 'service_peak_us', 'peak_observed_service_us',
 ];
 
 function snapshot(force = false) {

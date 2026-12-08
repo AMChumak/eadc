@@ -16,6 +16,8 @@ for firmware in nucleo-u031r8 esp32c3 rp2040 usb-bench; do
       cargo build --release --locked --features rate-500k
       cargo clippy --release --locked --features rate-500k,packed12 -- -D warnings
       cargo build --release --locked --features rate-500k,packed12
+      cargo clippy --release --locked --features rate-500k,packed12,moving-average-16 -- -D warnings
+      cargo build --release --locked --features rate-500k,packed12,moving-average-16
     fi
     if [[ "$firmware" == usb-bench ]]; then
       cargo clippy --release --locked --bin eadc-usb-vendor -- -D warnings
