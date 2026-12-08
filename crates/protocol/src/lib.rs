@@ -4,6 +4,7 @@
 pub const MAGIC: [u8; 4] = *b"EADC";
 pub const VERSION: u8 = 1;
 pub const PACKED12_VERSION: u8 = 2;
+pub const TIMED_PACKED12_VERSION: u8 = 3;
 pub const HEADER_LEN: usize = 48;
 pub const MAX_SAMPLES: usize = 512;
 pub const MAX_FRAME_LEN: usize = HEADER_LEN + 2 * MAX_SAMPLES + 4;
@@ -58,6 +59,16 @@ pub struct Header {
     pub capture_end_us: u32,
     pub sample_count: u16,
     pub queue_high_water: u16,
+    /// Version 3: duration of the preceding DMA block's full service and
+    /// cumulative peak since boot, in microseconds. The current block cannot
+    /// contain its own service time because it is encoded before DMA rearm.
+    pub service_timing: Option<ServiceTiming>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ServiceTiming {
+    pub previous_us: u16,
+    pub peak_us: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,13 +130,20 @@ impl Packet {
         if header.sample_format == SampleFormat::Packed12 && !samples.len().is_multiple_of(2) {
             return Err(Error::Length);
         }
+        if header.service_timing.is_some() && header.sample_format != SampleFormat::Packed12 {
+            return Err(Error::Header);
+        }
         if samples.iter().any(|&v| v > 4095) {
             return Err(Error::Sample);
         }
         header.sample_count = samples.len() as u16;
         let b = &mut self.bytes;
         b[..4].copy_from_slice(&MAGIC);
-        b[4] = header.sample_format.version();
+        b[4] = if header.service_timing.is_some() {
+            TIMED_PACKED12_VERSION
+        } else {
+            header.sample_format.version()
+        };
         b[5] = header.source as u8;
         b[6..8].copy_from_slice(&header.flags.to_le_bytes());
         b[8..12].copy_from_slice(&header.sequence.to_le_bytes());
@@ -137,7 +155,12 @@ impl Packet {
         b[36..40].copy_from_slice(&header.capture_end_us.to_le_bytes());
         b[40..42].copy_from_slice(&header.sample_count.to_le_bytes());
         b[42..44].copy_from_slice(&header.queue_high_water.to_le_bytes());
-        b[44..48].fill(0);
+        if let Some(timing) = header.service_timing {
+            b[44..46].copy_from_slice(&timing.previous_us.to_le_bytes());
+            b[46..48].copy_from_slice(&timing.peak_us.to_le_bytes());
+        } else {
+            b[44..48].fill(0);
+        }
         match header.sample_format {
             SampleFormat::U16 => {
                 for (dst, sample) in b[HEADER_LEN..].chunks_exact_mut(2).zip(samples) {
@@ -173,13 +196,24 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
     if b.len() < HEADER_LEN {
         return Err(Error::Length);
     }
-    if b[..4] != MAGIC || b[44..48] != [0; 4] {
+    if b[..4] != MAGIC {
         return Err(Error::Header);
     }
     let sample_format = match b[4] {
         VERSION => SampleFormat::U16,
-        PACKED12_VERSION => SampleFormat::Packed12,
+        PACKED12_VERSION | TIMED_PACKED12_VERSION => SampleFormat::Packed12,
         _ => return Err(Error::Header),
+    };
+    let service_timing = if b[4] == TIMED_PACKED12_VERSION {
+        Some(ServiceTiming {
+            previous_us: u16::from_le_bytes(b[44..46].try_into().unwrap()),
+            peak_us: u16::from_le_bytes(b[46..48].try_into().unwrap()),
+        })
+    } else {
+        if b[44..48] != [0; 4] {
+            return Err(Error::Header);
+        }
+        None
     };
     let source = match b[5] {
         0 => Source::Adc,
@@ -199,6 +233,7 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
         capture_end_us: u32_at(b, 36),
         sample_count: u16::from_le_bytes(b[40..42].try_into().unwrap()),
         queue_high_water: u16::from_le_bytes(b[42..44].try_into().unwrap()),
+        service_timing,
     };
     if header.flags & !FLAG_TIMELINE_UNCERTAIN != 0 {
         return Err(Error::Header);
@@ -436,6 +471,61 @@ mod tests {
                 .samples()
                 .collect::<Vec<_>>(),
             full
+        );
+    }
+
+    #[test]
+    fn timed_packed12_preserves_telemetry_and_old_frames() {
+        let mut timed = Packet::new();
+        let timing = ServiceTiming {
+            previous_us: 137,
+            peak_us: 202,
+        };
+        timed
+            .encode(
+                Header {
+                    sample_rate: 500_000,
+                    sample_format: SampleFormat::Packed12,
+                    service_timing: Some(timing),
+                    ..Header::default()
+                },
+                &[1, 4095],
+            )
+            .unwrap();
+        assert_eq!(timed.as_bytes()[4], TIMED_PACKED12_VERSION);
+        assert_eq!(&timed.as_bytes()[44..48], &[137, 0, 202, 0]);
+        assert_eq!(
+            decode(timed.as_bytes()).unwrap().header.service_timing,
+            Some(timing)
+        );
+
+        let old = packet(7);
+        let mut decoder = Decoder::new();
+        let mut versions = Vec::new();
+        for byte in old.as_bytes().iter().chain(timed.as_bytes()) {
+            decoder.feed(&[*byte], |f| {
+                versions.push((f.header.sample_format, f.header.service_timing));
+            });
+        }
+        assert_eq!(
+            versions,
+            [
+                (SampleFormat::U16, None),
+                (SampleFormat::Packed12, Some(timing))
+            ]
+        );
+        assert_eq!(decoder.rejected, 0);
+
+        assert_eq!(
+            timed.encode(
+                Header {
+                    sample_rate: 500_000,
+                    service_timing: Some(timing),
+                    ..Header::default()
+                },
+                &[1, 2],
+            ),
+            Err(Error::Header)
         );
     }
 
