@@ -1,0 +1,10 @@
+{
+  "all_trials_valid": true,
+  "requested_trials": 3,
+  "valid_payload_rates_bytes_per_s": [
+    825615.7924387731,
+    825889.5204131906,
+    826024.2373293847
+  ],
+  "valid_trials": 3
+}

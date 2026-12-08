@@ -1,0 +1,38 @@
+{
+  "baud_line_coding": 115200,
+  "host_commit": "2e868a8f032ef887727d9206addef1a3de920e58",
+  "host_dirty_status": "",
+  "limits": "throughput of this firmware/library/OS/receiver configuration; not absolute USB line limit",
+  "options": {
+    "label": "YD-RP2040 CDC TX256",
+    "out": "/home/anton/Documents/micro/eadc/artifacts/usb-cdc/tx-buffer-sweep/tx256",
+    "port": "/dev/ttyACM0",
+    "repeat": 3,
+    "seconds": 30.0,
+    "warmup": 2.0
+  },
+  "os": "Linux lnv-achumak 6.14.0-37-generic #37-Ubuntu SMP PREEMPT_DYNAMIC Fri Nov 14 22:10:32 UTC 2025 x86_64 x86_64 x86_64 GNU/Linux",
+  "os_release": "PRETTY_NAME=\"Ubuntu 25.04\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"25.04\"\nVERSION=\"25.04 (Plucky Puffin)\"\nVERSION_CODENAME=plucky\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=plucky\nLOGO=ubuntu-logo\n",
+  "profile": "release",
+  "read_buffer_bytes": 65536,
+  "read_timeout_ms": 20,
+  "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)",
+  "schema": "eadc-usb-cdc-bench-v1",
+  "source": "RP2040 prefilled synthetic SRAM; no ADC/DSP/GUI",
+  "started_unix_ms": 1796705210742,
+  "timing": "host monotonic clock; warmup excluded; first complete frame skipped at measurement boundary",
+  "units": "decimal bytes/s; payload excludes 128-byte headers; wire means bytes read by OS API, not USB tokens",
+  "usb": {
+    "busnum": "3",
+    "devnum": "33",
+    "idProduct": "0001",
+    "idVendor": "1209",
+    "manufacturer": "EADC laboratory",
+    "product": "EADC USB CDC Bench",
+    "serial": "EADC-BENCH-001",
+    "speed": "12",
+    "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb3/3-6"
+  },
+  "usb_mode": "CDC ACM bulk, Full Speed, 64-byte endpoints",
+  "validation": "header CRC32 + payload CRC32 + known pattern CRC + sequence + byte offset + stream nonce"
+}
