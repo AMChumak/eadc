@@ -3,6 +3,7 @@
 
 pub const MAGIC: [u8; 4] = *b"EADC";
 pub const VERSION: u8 = 1;
+pub const PACKED12_VERSION: u8 = 2;
 pub const HEADER_LEN: usize = 48;
 pub const MAX_SAMPLES: usize = 512;
 pub const MAX_FRAME_LEN: usize = HEADER_LEN + 2 * MAX_SAMPLES + 4;
@@ -17,8 +18,32 @@ pub enum Source {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SampleFormat {
+    #[default]
+    U16,
+    Packed12,
+}
+
+impl SampleFormat {
+    pub const fn version(self) -> u8 {
+        match self {
+            Self::U16 => VERSION,
+            Self::Packed12 => PACKED12_VERSION,
+        }
+    }
+
+    pub const fn payload_len(self, samples: usize) -> usize {
+        match self {
+            Self::U16 => samples * 2,
+            Self::Packed12 => samples / 2 * 3,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Header {
     pub source: Source,
+    pub sample_format: SampleFormat,
     pub flags: u16,
     pub sequence: u32,
     pub sample_rate: u32,
@@ -91,13 +116,16 @@ impl Packet {
         if samples.is_empty() || samples.len() > MAX_SAMPLES || header.sample_rate == 0 {
             return Err(Error::Length);
         }
+        if header.sample_format == SampleFormat::Packed12 && !samples.len().is_multiple_of(2) {
+            return Err(Error::Length);
+        }
         if samples.iter().any(|&v| v > 4095) {
             return Err(Error::Sample);
         }
         header.sample_count = samples.len() as u16;
         let b = &mut self.bytes;
         b[..4].copy_from_slice(&MAGIC);
-        b[4] = VERSION;
+        b[4] = header.sample_format.version();
         b[5] = header.source as u8;
         b[6..8].copy_from_slice(&header.flags.to_le_bytes());
         b[8..12].copy_from_slice(&header.sequence.to_le_bytes());
@@ -110,10 +138,26 @@ impl Packet {
         b[40..42].copy_from_slice(&header.sample_count.to_le_bytes());
         b[42..44].copy_from_slice(&header.queue_high_water.to_le_bytes());
         b[44..48].fill(0);
-        for (dst, sample) in b[HEADER_LEN..].chunks_exact_mut(2).zip(samples) {
-            dst.copy_from_slice(&sample.to_le_bytes());
+        match header.sample_format {
+            SampleFormat::U16 => {
+                for (dst, sample) in b[HEADER_LEN..].chunks_exact_mut(2).zip(samples) {
+                    dst.copy_from_slice(&sample.to_le_bytes());
+                }
+            }
+            SampleFormat::Packed12 => {
+                for (dst, pair) in b[HEADER_LEN..]
+                    .chunks_exact_mut(3)
+                    .zip(samples.chunks_exact(2))
+                {
+                    let a = pair[0];
+                    let c = pair[1];
+                    dst[0] = a as u8;
+                    dst[1] = ((a >> 8) as u8) | ((c as u8) << 4);
+                    dst[2] = (c >> 4) as u8;
+                }
+            }
         }
-        let end = HEADER_LEN + samples.len() * 2;
+        let end = HEADER_LEN + header.sample_format.payload_len(samples.len());
         let crc = crc32(&b[..end]);
         b[end..end + 4].copy_from_slice(&crc.to_le_bytes());
         self.len = end + 4;
@@ -129,9 +173,14 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
     if b.len() < HEADER_LEN {
         return Err(Error::Length);
     }
-    if b[..4] != MAGIC || b[4] != VERSION || b[44..48] != [0; 4] {
+    if b[..4] != MAGIC || b[44..48] != [0; 4] {
         return Err(Error::Header);
     }
+    let sample_format = match b[4] {
+        VERSION => SampleFormat::U16,
+        PACKED12_VERSION => SampleFormat::Packed12,
+        _ => return Err(Error::Header),
+    };
     let source = match b[5] {
         0 => Source::Adc,
         1 => Source::Synthetic,
@@ -139,6 +188,7 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
     };
     let header = Header {
         source,
+        sample_format,
         flags: u16::from_le_bytes(b[6..8].try_into().unwrap()),
         sequence: u32_at(b, 8),
         sample_rate: u32_at(b, 12),
@@ -156,6 +206,7 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
     if header.sample_count == 0
         || header.sample_count as usize > MAX_SAMPLES
         || header.sample_rate == 0
+        || (sample_format == SampleFormat::Packed12 && !header.sample_count.is_multiple_of(2))
     {
         return Err(Error::Length);
     }
@@ -164,7 +215,10 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
 
 pub fn decode(bytes: &[u8]) -> Result<Frame<'_>, Error> {
     let header = parse_header(bytes)?;
-    let end = HEADER_LEN + header.sample_count as usize * 2;
+    let end = HEADER_LEN
+        + header
+            .sample_format
+            .payload_len(header.sample_count as usize);
     if bytes.len() != end + 4 {
         return Err(Error::Length);
     }
@@ -192,9 +246,21 @@ pub struct Frame<'a> {
 
 impl Frame<'_> {
     pub fn samples(&self) -> impl Iterator<Item = u16> + '_ {
-        self.payload
-            .chunks_exact(2)
-            .map(|p| u16::from_le_bytes([p[0], p[1]]))
+        (0..self.header.sample_count as usize).map(|i| match self.header.sample_format {
+            SampleFormat::U16 => {
+                let offset = i * 2;
+                u16::from_le_bytes([self.payload[offset], self.payload[offset + 1]])
+            }
+            SampleFormat::Packed12 => {
+                let offset = i / 2 * 3;
+                if i % 2 == 0 {
+                    self.payload[offset] as u16 | ((self.payload[offset + 1] as u16 & 0x0f) << 8)
+                } else {
+                    (self.payload[offset + 1] as u16 >> 4)
+                        | ((self.payload[offset + 2] as u16) << 4)
+                }
+            }
+        })
     }
 }
 
@@ -246,7 +312,11 @@ impl Decoder {
                         continue;
                     }
                 };
-                let length = HEADER_LEN + header.sample_count as usize * 2 + 4;
+                let length = HEADER_LEN
+                    + header
+                        .sample_format
+                        .payload_len(header.sample_count as usize)
+                    + 4;
                 if self.len < length {
                     break;
                 }
@@ -307,6 +377,69 @@ mod tests {
     }
 
     #[test]
+    fn packed12_roundtrip_and_all_stream_splits() {
+        let samples = [0, 2048, 4095, 1234];
+        let mut packed = Packet::new();
+        packed
+            .encode(
+                Header {
+                    sequence: 17,
+                    sample_rate: 500_000,
+                    sample_format: SampleFormat::Packed12,
+                    ..Header::default()
+                },
+                &samples,
+            )
+            .unwrap();
+        assert_eq!(packed.as_bytes()[4], PACKED12_VERSION);
+        assert_eq!(&packed.as_bytes()[48..54], &[0, 0, 128, 255, 47, 77]);
+        assert_eq!(packed.as_bytes().len(), HEADER_LEN + 6 + 4);
+        assert_eq!(
+            decode(packed.as_bytes())
+                .unwrap()
+                .samples()
+                .collect::<Vec<_>>(),
+            samples
+        );
+
+        let raw = packet(18);
+        for split in 0..=packed.as_bytes().len() {
+            let mut decoder = Decoder::new();
+            let mut got = Vec::new();
+            decoder.feed(&packed.as_bytes()[..split], |f| {
+                got.push((f.header.sequence, f.header.sample_format))
+            });
+            decoder.feed(&packed.as_bytes()[split..], |f| {
+                got.push((f.header.sequence, f.header.sample_format))
+            });
+            decoder.feed(raw.as_bytes(), |f| {
+                got.push((f.header.sequence, f.header.sample_format))
+            });
+            assert_eq!(got, [(17, SampleFormat::Packed12), (18, SampleFormat::U16)]);
+        }
+
+        let full: [u16; MAX_SAMPLES] = std::array::from_fn(|i| ((i * 73) % 4096) as u16);
+        packed
+            .encode(
+                Header {
+                    sample_rate: 500_000,
+                    sample_format: SampleFormat::Packed12,
+                    ..Header::default()
+                },
+                &full,
+            )
+            .unwrap();
+        assert_eq!(packed.as_bytes().len(), 820);
+        assert_eq!(
+            decode(packed.as_bytes())
+                .unwrap()
+                .samples()
+                .collect::<Vec<_>>(),
+            full
+        );
+    }
+
+    #[test]
     fn every_split_and_coalesced_frames() {
         let p = packet(7);
         for split in 0..=p.as_bytes().len() {
@@ -357,5 +490,30 @@ mod tests {
         let mut b = packet(1).as_bytes().to_vec();
         b[40..42].copy_from_slice(&u16::MAX.to_le_bytes());
         assert!(parse_header(&b).is_err());
+        assert_eq!(
+            p.encode(
+                Header {
+                    sample_rate: 1,
+                    sample_format: SampleFormat::Packed12,
+                    ..Header::default()
+                },
+                &[1, 2, 3]
+            ),
+            Err(Error::Length)
+        );
+        let mut packed = Packet::new();
+        packed
+            .encode(
+                Header {
+                    sample_rate: 1,
+                    sample_format: SampleFormat::Packed12,
+                    ..Header::default()
+                },
+                &[1, 2],
+            )
+            .unwrap();
+        let mut odd_count = packed.as_bytes().to_vec();
+        odd_count[40..42].copy_from_slice(&3u16.to_le_bytes());
+        assert_eq!(parse_header(&odd_count), Err(Error::Length));
     }
 }

@@ -83,6 +83,7 @@ impl Analyzer {
                 || seq_delta >= 0x80000000
                 || h.source != last.source
                 || h.sample_rate != last.sample_rate
+                || h.sample_format != last.sample_format
             {
                 self.discontinuities += 1;
                 self.recent.clear();
@@ -144,7 +145,7 @@ impl Analyzer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eadc_protocol::{decode, Packet};
+    use eadc_protocol::{decode, Packet, SampleFormat};
 
     #[test]
     fn known_dc_noise_statistics() {
@@ -199,5 +200,33 @@ mod tests {
         assert_eq!(a.histogram()[1000], 3);
         assert_eq!(a.take_interval().count, 4);
         assert_eq!(a.interval.count, 0);
+    }
+
+    #[test]
+    fn packed_and_u16_frames_produce_the_same_statistics() {
+        let samples = [0, 2048, 4095, 1234];
+        let mut results = Vec::new();
+        for sample_format in [SampleFormat::U16, SampleFormat::Packed12] {
+            let mut analyzer = Analyzer::new(8);
+            let mut packet = Packet::new();
+            packet
+                .encode(
+                    Header {
+                        sample_rate: 500_000,
+                        sample_format,
+                        ..Header::default()
+                    },
+                    &samples,
+                )
+                .unwrap();
+            analyzer.accept(decode(packet.as_bytes()).unwrap());
+            results.push((
+                analyzer.samples,
+                analyzer.recording.mean,
+                analyzer.recording.stddev(),
+                analyzer.histogram(),
+            ));
+        }
+        assert_eq!(results[0], results[1]);
     }
 }
