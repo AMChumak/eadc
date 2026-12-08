@@ -39,6 +39,10 @@ cargo build --release --locked --bin eadc-usb-sender --features tx-256
 elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx256.uf2
 cargo build --release --locked --bin eadc-usb-sender --features tx-1024
 elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx1024.uf2
+cargo build --release --locked --bin eadc-usb-sender
+elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx128-current.uf2
+cargo build --release --locked --bin eadc-usb-sender --features tx-4096
+elf2uf2-rs target/thumbv6m-none-eabi/release/eadc-usb-sender usb-bench-tx4096-current.uf2
 ```
 
 После каждого `cargo build` сразу копировать соответствующий ELF в UF2:

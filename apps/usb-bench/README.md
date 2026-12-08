@@ -22,6 +22,9 @@ apps/usb-bench/target/release/eadc-usb-bench run \
 `115200` задаёт обязательный line coding CDC, физического UART здесь нет.
 
 Для второй прошивки использовать **новое** имя каталога, например `tx4096`.
+Серию сравнения TX-буферов 64/128/256/1024/4096 байт запускает
+[`scripts/run-usb-cdc-buffer-sweep.sh`](../../scripts/run-usb-cdc-buffer-sweep.sh)
+после входа платы в BOOTSEL; методика — [эксперимент 0005](../../docs/experiments/0005-cdc-tx-buffer.md).
 Чтобы вернуться в BOOTSEL без переподключения с кнопкой:
 `apps/usb-bench/target/release/eadc-usb-bench boot --port /dev/ttyACM0`.
 Существующий каталог не перезаписывается. Все данные сохраняются после каждого
