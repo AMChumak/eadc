@@ -44,6 +44,26 @@ impl Strategy for MovingAverage16 {
     }
 }
 
+/// Tracks whether a stateful consumer missed captured input or the ADC FIFO
+/// overflowed. A USB-only output drop does not interrupt the consumer state.
+#[derive(Default)]
+pub struct Continuity {
+    last_sequence: Option<u32>,
+    last_overflows: u32,
+}
+
+impl Continuity {
+    pub fn requires_reset(&mut self, header: &Header) -> bool {
+        let reset = self.last_sequence.is_some_and(|previous| {
+            header.sequence != previous.wrapping_add(1)
+                || header.adc_overflows != self.last_overflows
+        });
+        self.last_sequence = Some(header.sequence);
+        self.last_overflows = header.adc_overflows;
+        reset
+    }
+}
+
 #[derive(Default)]
 pub struct Timeline {
     sequence: u32,
@@ -139,6 +159,22 @@ mod tests {
         let mut after_gap = [160u16; 1];
         filter.process(&mut after_gap);
         assert_eq!(after_gap, [10]);
+    }
+
+    #[test]
+    fn continuity_distinguishes_input_gap_from_output_drop() {
+        let mut c = Continuity::default();
+        let header = |sequence, adc_overflows| Header {
+            sequence,
+            adc_overflows,
+            ..Header::default()
+        };
+        assert!(!c.requires_reset(&header(u32::MAX, 0)));
+        assert!(!c.requires_reset(&header(0, 0))); // Sequence wrap.
+        assert!(!c.requires_reset(&header(1, 0))); // USB may omit this output.
+        assert!(c.requires_reset(&header(3, 0))); // Raw input block was missed.
+        assert!(c.requires_reset(&header(4, 1))); // FIFO overflow is uncertain.
+        assert!(!c.requires_reset(&header(5, 1)));
     }
 
     #[test]

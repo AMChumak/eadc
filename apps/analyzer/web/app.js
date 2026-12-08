@@ -36,6 +36,7 @@ function updateMetrics(m) {
     'nominal-rate': `${number(m.nominal_rate)} отсч./с`,
     'sample-format': m.sample_format_version === 2 ? '12 бит, упаковка по 2 отсчёта' : m.sample_format_version === 1 ? '16 бит на отсчёт' : '—',
     strategy: (m.flags & 0xff00) === 0x0100 ? 'Скользящее среднее, 16 отсчётов' : 'Проходная',
+    architecture: (m.flags & 2) ? 'Core 1: АЦП · Core 0: обработка и USB' : 'Core 1: АЦП и обработка · Core 0: USB',
     'adc-overflows': number(m.adc_overflows), 'device-dropped': number(m.device_dropped),
     processing: `${m.queue_high_water} блоков / ≤ ${m.max_processing_us} мкс`,
     service: m.protocol_version >= 3

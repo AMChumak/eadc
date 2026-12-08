@@ -2,7 +2,12 @@
 pub const XOSC_HZ: u32 = 12_000_000;
 pub const BLOCK_SAMPLES: usize = eadc_protocol::MAX_SAMPLES;
 pub const PACKET_POOL: usize = 8;
+#[cfg(not(feature = "process-on-usb-core"))]
 pub const QUEUE_SLOTS: usize = PACKET_POOL + 1;
+#[cfg(feature = "process-on-usb-core")]
+pub const RAW_POOL: usize = 8;
+#[cfg(feature = "process-on-usb-core")]
+pub const RAW_QUEUE_SLOTS: usize = RAW_POOL + 1;
 
 #[cfg(not(feature = "moving-average-16"))]
 pub const STRATEGY_FLAG: u16 = 0;

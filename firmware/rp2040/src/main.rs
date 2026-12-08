@@ -1,9 +1,14 @@
 #![no_std]
 #![no_main]
 
+#[cfg(not(feature = "process-on-usb-core"))]
 mod capture;
+#[cfg(feature = "process-on-usb-core")]
+mod capture_raw;
 mod config;
 mod transport;
+#[cfg(feature = "process-on-usb-core")]
+mod usb_core;
 
 use cortex_m::singleton;
 use eadc_protocol::Packet;
@@ -56,8 +61,8 @@ fn main() -> ! {
         true,
         &mut p.RESETS,
     ));
-    let mut serial = SerialPort::new(&allocator);
-    let mut usb = UsbDeviceBuilder::new(&allocator, UsbVidPid(0x1209, 0x0001))
+    let serial = SerialPort::new(&allocator);
+    let usb = UsbDeviceBuilder::new(&allocator, UsbVidPid(0x1209, 0x0001))
         .strings(&[StringDescriptors::default()
             .manufacturer("EADC laboratory")
             .product("EADC RP2040 CDC")
@@ -67,82 +72,129 @@ fn main() -> ! {
         .build();
 
     let pool = singleton!(: [Packet; config::PACKET_POOL] = [const { Packet::new() }; config::PACKET_POOL]).unwrap();
-    let free_queue =
-        singleton!(: Queue<capture::PacketRef, {config::QUEUE_SLOTS}> = Queue::new()).unwrap();
-    let ready_queue =
-        singleton!(: Queue<capture::PacketRef, {config::QUEUE_SLOTS}> = Queue::new()).unwrap();
-    let (mut return_packet, free) = free_queue.split();
-    let (ready, mut received) = ready_queue.split();
-    for packet in pool.iter_mut() {
-        assert!(return_packet.enqueue(packet).is_ok());
-    }
-    let a = singleton!(: [u16; config::BLOCK_SAMPLES] = [0; config::BLOCK_SAMPLES]).unwrap();
-    let b = singleton!(: [u16; config::BLOCK_SAMPLES] = [0; config::BLOCK_SAMPLES]).unwrap();
-
-    // ADC and its pin are moved into the core-1 closure. FIFO's borrow remains
-    // entirely inside that closure; no stolen peripheral or aliased DMA memory.
-    let mut multicore = Multicore::new(&mut p.PSM, &mut p.PPB, &mut sio.fifo);
-    multicore.cores()[1]
-        .spawn(CORE1_STACK.take().unwrap(), move || {
-            #[cfg(feature = "moving-average-16")]
-            let strategy = eadc_pipeline::MovingAverage16::default();
-            #[cfg(not(feature = "moving-average-16"))]
-            let strategy = eadc_pipeline::Passthrough;
-            let fifo = adc
-                .build_fifo()
-                .clock_divider(config::ADC_DIV_INT, 0)
-                .set_channel(&mut adc_pin)
-                .enable_dma()
-                .start_paused();
-            capture::run(
-                fifo,
-                (dma.ch0, dma.ch1),
-                (a, b),
-                timer,
-                strategy,
-                free,
-                ready,
-            );
-        })
-        .unwrap();
-
-    let mut pending: Option<transport::Pending> = None;
-    let mut transport_faulted = false;
-    loop {
-        usb.poll(&mut [&mut serial]);
-        // No host commands yet. Drain OUT so an accidental write cannot clog CDC.
-        let mut ignored = [0u8; 64];
-        let _ = serial.read(&mut ignored);
-        let connected = usb.state() == UsbDeviceState::Configured && serial.dtr();
-        if !connected || transport_faulted {
-            if let Some(p) = pending.take() {
-                assert!(return_packet.enqueue(p.packet).is_ok());
-            }
-            if let Some(packet) = received.dequeue() {
-                assert!(return_packet.enqueue(packet).is_ok());
-            }
-            if !connected {
-                transport_faulted = false;
-            }
-            continue;
+    #[cfg(not(feature = "process-on-usb-core"))]
+    {
+        let mut serial = serial;
+        let mut usb = usb;
+        let free_queue =
+            singleton!(: Queue<capture::PacketRef, {config::QUEUE_SLOTS}> = Queue::new()).unwrap();
+        let ready_queue =
+            singleton!(: Queue<capture::PacketRef, {config::QUEUE_SLOTS}> = Queue::new()).unwrap();
+        let (mut return_packet, free) = free_queue.split();
+        let (ready, mut received) = ready_queue.split();
+        for packet in pool.iter_mut() {
+            assert!(return_packet.enqueue(packet).is_ok());
         }
-        if pending.is_none() {
-            pending = received.dequeue().map(transport::Pending::new);
-        }
-        if let Some(p) = &mut pending {
-            match p.step(&mut serial) {
-                Ok(true) => {
-                    let p = pending.take().unwrap();
+        let a = singleton!(: [u16; config::BLOCK_SAMPLES] = [0; config::BLOCK_SAMPLES]).unwrap();
+        let b = singleton!(: [u16; config::BLOCK_SAMPLES] = [0; config::BLOCK_SAMPLES]).unwrap();
+
+        // ADC and its pin are moved into the core-1 closure. FIFO's borrow remains
+        // entirely inside that closure; no stolen peripheral or aliased DMA memory.
+        let mut multicore = Multicore::new(&mut p.PSM, &mut p.PPB, &mut sio.fifo);
+        multicore.cores()[1]
+            .spawn(CORE1_STACK.take().unwrap(), move || {
+                #[cfg(feature = "moving-average-16")]
+                let strategy = eadc_pipeline::MovingAverage16::default();
+                #[cfg(not(feature = "moving-average-16"))]
+                let strategy = eadc_pipeline::Passthrough;
+                let fifo = adc
+                    .build_fifo()
+                    .clock_divider(config::ADC_DIV_INT, 0)
+                    .set_channel(&mut adc_pin)
+                    .enable_dma()
+                    .start_paused();
+                capture::run(
+                    fifo,
+                    (dma.ch0, dma.ch1),
+                    (a, b),
+                    timer,
+                    strategy,
+                    free,
+                    ready,
+                );
+            })
+            .unwrap();
+
+        let mut pending: Option<transport::Pending> = None;
+        let mut transport_faulted = false;
+        loop {
+            usb.poll(&mut [&mut serial]);
+            // No host commands yet. Drain OUT so an accidental write cannot clog CDC.
+            let mut ignored = [0u8; 64];
+            let _ = serial.read(&mut ignored);
+            let connected = usb.state() == UsbDeviceState::Configured && serial.dtr();
+            if !connected || transport_faulted {
+                if let Some(p) = pending.take() {
                     assert!(return_packet.enqueue(p.packet).is_ok());
                 }
-                Ok(false) => {}
-                // SerialPort::write may buffer data BEFORE returning a fatal
-                // flush error. Retrying that slice could duplicate bytes.
-                // Stop delivery until DTR/connection is reset; acquisition and
-                // USB polling continue. Only WouldBlock is safe to retry.
-                Err(_) => transport_faulted = true,
+                if let Some(packet) = received.dequeue() {
+                    assert!(return_packet.enqueue(packet).is_ok());
+                }
+                if !connected {
+                    transport_faulted = false;
+                }
+                continue;
+            }
+            if pending.is_none() {
+                pending = received.dequeue().map(transport::Pending::new);
+            }
+            if let Some(p) = &mut pending {
+                match p.step(&mut serial) {
+                    Ok(true) => {
+                        let p = pending.take().unwrap();
+                        assert!(return_packet.enqueue(p.packet).is_ok());
+                    }
+                    Ok(false) => {}
+                    // SerialPort::write may buffer data BEFORE returning a fatal
+                    // flush error. Retrying that slice could duplicate bytes.
+                    // Stop delivery until DTR/connection is reset; acquisition and
+                    // USB polling continue. Only WouldBlock is safe to retry.
+                    Err(_) => transport_faulted = true,
+                }
             }
         }
+    }
+
+    #[cfg(feature = "process-on-usb-core")]
+    {
+        let raw_pool = singleton!(: [[u16; config::BLOCK_SAMPLES]; config::RAW_POOL] = [[0; config::BLOCK_SAMPLES]; config::RAW_POOL]).unwrap();
+        let raw_free_queue =
+            singleton!(: Queue<capture_raw::RawBuffer, {config::RAW_QUEUE_SLOTS}> = Queue::new())
+                .unwrap();
+        let raw_ready_queue =
+            singleton!(: Queue<capture_raw::RawBlock, {config::RAW_QUEUE_SLOTS}> = Queue::new())
+                .unwrap();
+        let (mut raw_return, raw_free) = raw_free_queue.split();
+        let (raw_ready, raw_received) = raw_ready_queue.split();
+        let mut buffers = raw_pool.iter_mut();
+        let a = buffers.next().unwrap();
+        let b = buffers.next().unwrap();
+        for buffer in buffers {
+            assert!(raw_return.enqueue(buffer).is_ok());
+        }
+
+        let mut multicore = Multicore::new(&mut p.PSM, &mut p.PPB, &mut sio.fifo);
+        let capture_timer = timer;
+        multicore.cores()[1]
+            .spawn(CORE1_STACK.take().unwrap(), move || {
+                let fifo = adc
+                    .build_fifo()
+                    .clock_divider(config::ADC_DIV_INT, 0)
+                    .set_channel(&mut adc_pin)
+                    .enable_dma()
+                    .start_paused();
+                capture_raw::run(
+                    fifo,
+                    (dma.ch0, dma.ch1),
+                    (a, b),
+                    capture_timer,
+                    raw_free,
+                    raw_ready,
+                );
+            })
+            .unwrap();
+
+        usb_core::run(usb, serial, timer, pool, raw_return, raw_received);
     }
 }
 

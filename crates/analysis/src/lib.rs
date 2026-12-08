@@ -1,5 +1,5 @@
 //! Host-side analysis without any dependency on browser, serial API, or plotting.
-use eadc_protocol::{Frame, Header, STRATEGY_MASK};
+use eadc_protocol::{Frame, Header, FLAG_PROCESS_ON_USB_CORE, STRATEGY_MASK};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -84,7 +84,8 @@ impl Analyzer {
                 || h.source != last.source
                 || h.sample_rate != last.sample_rate
                 || h.sample_format != last.sample_format
-                || h.flags & STRATEGY_MASK != last.flags & STRATEGY_MASK
+                || h.flags & (STRATEGY_MASK | FLAG_PROCESS_ON_USB_CORE)
+                    != last.flags & (STRATEGY_MASK | FLAG_PROCESS_ON_USB_CORE)
             {
                 self.discontinuities += 1;
                 self.recent.clear();

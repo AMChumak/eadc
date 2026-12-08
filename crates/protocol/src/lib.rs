@@ -9,6 +9,7 @@ pub const HEADER_LEN: usize = 48;
 pub const MAX_SAMPLES: usize = 512;
 pub const MAX_FRAME_LEN: usize = HEADER_LEN + 2 * MAX_SAMPLES + 4;
 pub const FLAG_TIMELINE_UNCERTAIN: u16 = 1;
+pub const FLAG_PROCESS_ON_USB_CORE: u16 = 2;
 /// Bits 8..15 encode the processing strategy in timed v3 frames.
 pub const STRATEGY_MASK: u16 = 0xff00;
 pub const STRATEGY_MOVING_AVERAGE_16: u16 = 0x0100;
@@ -239,7 +240,7 @@ pub fn parse_header(b: &[u8]) -> Result<Header, Error> {
         service_timing,
     };
     let allowed_flags = if b[4] == TIMED_PACKED12_VERSION {
-        FLAG_TIMELINE_UNCERTAIN | STRATEGY_MOVING_AVERAGE_16
+        FLAG_TIMELINE_UNCERTAIN | FLAG_PROCESS_ON_USB_CORE | STRATEGY_MOVING_AVERAGE_16
     } else {
         FLAG_TIMELINE_UNCERTAIN
     };
@@ -494,7 +495,7 @@ mod tests {
                 Header {
                     sample_rate: 500_000,
                     sample_format: SampleFormat::Packed12,
-                    flags: STRATEGY_MOVING_AVERAGE_16,
+                    flags: STRATEGY_MOVING_AVERAGE_16 | FLAG_PROCESS_ON_USB_CORE,
                     service_timing: Some(timing),
                     ..Header::default()
                 },
@@ -510,6 +511,10 @@ mod tests {
         assert_eq!(
             decode(timed.as_bytes()).unwrap().header.flags & STRATEGY_MASK,
             STRATEGY_MOVING_AVERAGE_16
+        );
+        assert_ne!(
+            decode(timed.as_bytes()).unwrap().header.flags & FLAG_PROCESS_ON_USB_CORE,
+            0
         );
 
         let old = packet(7);
