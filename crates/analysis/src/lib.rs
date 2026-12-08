@@ -46,9 +46,11 @@ pub struct Analyzer {
     pub missing_frames: u64,
     pub discontinuities: u64,
     pub duplicate_frames: u64,
+    pub mode_changes: u64,
     pub last_header: Option<Header>,
     pub interval: Statistics,
     pub recording: Statistics,
+    pub mode_recording: Statistics,
     recent: VecDeque<u16>,
     recent_capacity: usize,
 }
@@ -62,9 +64,11 @@ impl Analyzer {
             missing_frames: 0,
             discontinuities: 0,
             duplicate_frames: 0,
+            mode_changes: 0,
             last_header: None,
             interval: Statistics::default(),
             recording: Statistics::default(),
+            mode_recording: Statistics::default(),
             recent: VecDeque::with_capacity(recent_capacity),
             recent_capacity,
         }
@@ -79,6 +83,12 @@ impl Analyzer {
             }
             let expected = last.first_sample + last.sample_count as u64;
             let seq_delta = h.sequence.wrapping_sub(last.sequence);
+            let mode_changed = h.flags & STRATEGY_MASK != last.flags & STRATEGY_MASK;
+            if mode_changed {
+                self.mode_changes += 1;
+                self.mode_recording = Statistics::default();
+                self.interval = Statistics::default();
+            }
             if h.first_sample < expected
                 || seq_delta >= 0x80000000
                 || h.source != last.source
@@ -89,6 +99,9 @@ impl Analyzer {
             {
                 self.discontinuities += 1;
                 self.recent.clear();
+                if !mode_changed {
+                    self.mode_recording = Statistics::default();
+                }
             } else {
                 self.missing_samples += h.first_sample - expected;
                 self.missing_frames += seq_delta.saturating_sub(1) as u64;
@@ -102,6 +115,7 @@ impl Analyzer {
         for sample in frame.samples() {
             self.interval.push(sample);
             self.recording.push(sample);
+            self.mode_recording.push(sample);
             if self.recent_capacity > 0 {
                 if self.recent.len() == self.recent_capacity {
                     self.recent.pop_front();
@@ -256,6 +270,12 @@ mod tests {
             analyzer.accept(decode(packet.as_bytes()).unwrap());
         }
         assert_eq!((analyzer.discontinuities, analyzer.missing_samples), (1, 0));
+        assert_eq!(analyzer.mode_changes, 1);
+        assert_eq!(analyzer.recording.mean, 150.0);
+        assert_eq!(
+            (analyzer.mode_recording.count, analyzer.mode_recording.mean),
+            (2, 200.0)
+        );
         assert_eq!(analyzer.histogram()[100], 0);
         assert_eq!(analyzer.histogram()[200], 2);
     }

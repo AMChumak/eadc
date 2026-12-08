@@ -110,6 +110,7 @@ impl Session {
         let seconds = ((now_ms - self.previous_ms) / 1000.0).max(0.001);
         let s = self.analyzer.take_interval();
         let cumulative = self.analyzer.recording;
+        let mode_cumulative = self.analyzer.mode_recording;
         let h = self.analyzer.last_header.unwrap_or_default();
         let report = Report {
             elapsed_s: (now_ms - self.started_ms) / 1000.0,
@@ -125,6 +126,7 @@ impl Session {
             missing_samples: self.analyzer.missing_samples as f64,
             missing_frames: self.analyzer.missing_frames as f64,
             discontinuities: self.analyzer.discontinuities as f64,
+            mode_changes: self.analyzer.mode_changes as f64,
             duplicates: self.analyzer.duplicate_frames as f64,
             rejected: self.decoder.rejected as f64,
             discarded_bytes: self.decoder.discarded_bytes as f64,
@@ -135,6 +137,10 @@ impl Session {
             recording_mean: cumulative.mean,
             recording_stddev: cumulative.stddev(),
             recording_peak_to_peak: cumulative.peak_to_peak(),
+            mode_samples: mode_cumulative.count as f64,
+            mode_mean: mode_cumulative.mean,
+            mode_stddev: mode_cumulative.stddev(),
+            mode_peak_to_peak: mode_cumulative.peak_to_peak(),
             source: if self.analyzer.last_header.is_some() {
                 h.source as u8
             } else {
@@ -196,6 +202,7 @@ pub struct Report {
     pub missing_samples: f64,
     pub missing_frames: f64,
     pub discontinuities: f64,
+    pub mode_changes: f64,
     pub duplicates: f64,
     pub rejected: f64,
     pub discarded_bytes: f64,
@@ -206,6 +213,10 @@ pub struct Report {
     pub recording_mean: f64,
     pub recording_stddev: f64,
     pub recording_peak_to_peak: u16,
+    pub mode_samples: f64,
+    pub mode_mean: f64,
+    pub mode_stddev: f64,
+    pub mode_peak_to_peak: u16,
     pub source: u8,
     pub nominal_rate: u32,
     pub sample_format_version: u8,
@@ -300,5 +311,36 @@ mod tests {
         assert_eq!((r.service_previous_us, r.service_peak_us), (145, 180));
         assert_eq!(r.peak_observed_service_us, 145);
         assert_eq!(r.peak_processing_us, 24);
+    }
+
+    #[test]
+    fn report_separates_current_filter_from_whole_recording() {
+        let mut session = Session::new(0.0);
+        let mut packet = Packet::new();
+        for (sequence, first_sample, flags, code) in
+            [(0, 0, 0, 100), (1, 2, eadc_protocol::STRATEGY_EMA_QUARTER, 200)]
+        {
+            packet
+                .encode(
+                    Header {
+                        sequence,
+                        first_sample,
+                        flags,
+                        sample_rate: 500_000,
+                        sample_format: eadc_protocol::SampleFormat::Packed12,
+                        service_timing: Some(eadc_protocol::ServiceTiming::default()),
+                        ..Header::default()
+                    },
+                    &[code, code],
+                )
+                .unwrap();
+            session.feed(packet.as_bytes());
+        }
+        let report = session.report(1000.0);
+        assert_eq!(report.mode_changes, 1.0);
+        assert_eq!(report.mode_samples, 2.0);
+        assert_eq!(report.mode_mean, 200.0);
+        assert_eq!(report.recording_mean, 150.0);
+        assert_eq!(report.flags & eadc_protocol::STRATEGY_MASK, eadc_protocol::STRATEGY_EMA_QUARTER);
     }
 }

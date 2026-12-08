@@ -5,9 +5,10 @@ let session, reader, ticker, demoTicker, active = false, snapshotInFlight = fals
 let visualization = true;
 const fields = [
   'elapsed_s', 'bytes_per_s', 'samples_per_s', 'average_samples_per_s', 'average_bytes_per_s', 'frames', 'samples', 'bytes',
-  'missing_samples', 'missing_frames', 'discontinuities', 'duplicates', 'rejected',
+  'missing_samples', 'missing_frames', 'discontinuities', 'mode_changes', 'duplicates', 'rejected',
   'discarded_bytes', 'mean', 'stddev', 'peak_to_peak', 'interval_samples',
-  'recording_mean', 'recording_stddev', 'recording_peak_to_peak', 'source',
+  'recording_mean', 'recording_stddev', 'recording_peak_to_peak',
+  'mode_samples', 'mode_mean', 'mode_stddev', 'mode_peak_to_peak', 'source',
   'nominal_rate', 'sample_format_version', 'protocol_version', 'device_dropped', 'adc_overflows', 'flags', 'queue_high_water',
   'max_processing_us', 'peak_processing_us', 'service_previous_us', 'service_peak_us', 'peak_observed_service_us',
 ];

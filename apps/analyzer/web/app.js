@@ -32,10 +32,13 @@ function updateMetrics(m) {
     'missing-samples': number(m.missing_samples), 'missing-frames': number(m.missing_frames),
     errors: `${number(m.rejected)} / ${number(m.duplicates)}`,
     discontinuities: number(m.discontinuities),
+    'mode-changes': number(m.mode_changes),
+    'mode-samples': number(m.mode_samples),
     source: m.source === 0 ? 'АЦП RP2040' : m.source === 1 ? 'Синтетический (демо)' : 'Ожидание данных',
     'nominal-rate': `${number(m.nominal_rate)} отсч./с`,
     'sample-format': m.sample_format_version === 2 ? '12 бит, упаковка по 2 отсчёта' : m.sample_format_version === 1 ? '16 бит на отсчёт' : '—',
-    strategy: (m.flags & 0xff00) === 0x0100 ? 'Скользящее среднее, 16 отсчётов' : 'Проходная',
+    strategy: ({ 0: 'Проходная', 256: 'Скользящее среднее, 16 отсчётов',
+      512: 'EMA, α = 1/4', 768: 'EMA, α = 1/16' })[m.flags & 0xff00] ?? 'Неизвестный режим',
     architecture: (m.flags & 2) ? 'Core 1: АЦП · Core 0: обработка и USB' : 'Core 1: АЦП и обработка · Core 0: USB',
     'adc-overflows': number(m.adc_overflows), 'device-dropped': number(m.device_dropped),
     processing: `${m.queue_high_water} блоков / ≤ ${m.max_processing_us} мкс`,
@@ -68,10 +71,10 @@ async function finish() {
   $('status').textContent = 'Приём остановлен';
   if (latest) {
     const m = latest.metrics;
-    updateMetrics({ ...m, mean: m.recording_mean, stddev: m.recording_stddev,
-      peak_to_peak: m.recording_peak_to_peak, interval_samples: m.samples,
+    updateMetrics({ ...m, mean: m.mode_mean, stddev: m.mode_stddev,
+      peak_to_peak: m.mode_peak_to_peak, interval_samples: m.mode_samples,
       samples_per_s: m.average_samples_per_s, bytes_per_s: m.average_bytes_per_s });
-    $('plot-caption').textContent = 'Приём остановлен. Статистика и скорость сверху: за весь замер. Графики: последние отсчёты.';
+    $('plot-caption').textContent = 'Приём остановлен. Уровень и разброс: с последней смены фильтра; скорость: за весь замер. Графики: последние отсчёты.';
   }
   stopResolve?.(); stopResolve = undefined;
 }
@@ -144,7 +147,7 @@ $('export').onclick = () => {
     build, browser: navigator.userAgent, vref_assumed: Number($('vref').value),
     drawing: $('drawing').checked, auto_scale: $('auto-scale').checked,
     metrics: latest.metrics,
-    note: 'Итоговые recording_* показатели относятся ко всему приёму; mean/stddev — к последнему интервалу. Настройки генератора и проводки вне приложения нужно записать отдельно.',
+    note: 'recording_* относится ко всему приёму, mode_* — к текущему фильтру с последней смены, mean/stddev — к последнему интервалу. Настройки генератора и проводки записывать отдельно.',
   };
   const link = document.createElement('a');
   const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
