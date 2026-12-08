@@ -1,6 +1,9 @@
 #![no_std]
 #![no_main]
 
+#[cfg(all(feature = "runtime-filters", feature = "moving-average-16"))]
+compile_error!("runtime-filters and moving-average-16 select different strategy configurations");
+
 #[cfg(not(feature = "process-on-usb-core"))]
 mod capture;
 #[cfg(feature = "process-on-usb-core")]
@@ -12,6 +15,8 @@ mod usb_core;
 
 use cortex_m::singleton;
 use eadc_protocol::Packet;
+#[cfg(feature = "runtime-filters")]
+use embedded_hal::digital::v2::InputPin;
 use heapless::spsc::Queue;
 use rp2040_hal::{
     self as hal,
@@ -29,6 +34,9 @@ use usbd_serial::SerialPort;
 pub static BOOT2_FIRMWARE: [u8; 256] = rp2040_boot2::BOOT_LOADER_GENERIC_03H;
 
 static CORE1_STACK: Stack<4096> = Stack::new();
+
+#[cfg(all(not(feature = "runtime-filters"), not(feature = "process-on-usb-core")))]
+fn no_mode_control<S: eadc_pipeline::Strategy>(_: u32, _: &mut S) {}
 
 // HAL entry releases hardware spinlocks before the first critical section,
 // including when launched from a debugger or a previous firmware image.
@@ -51,6 +59,11 @@ fn main() -> ! {
     let mut sio = hal::Sio::new(p.SIO);
     let pins = hal::gpio::Pins::new(p.IO_BANK0, p.PADS_BANK0, sio.gpio_bank0, &mut p.RESETS);
     let mut adc_pin = AdcPin::new(config::adc_pin!(pins)).unwrap();
+    #[cfg(feature = "runtime-filters")]
+    let user_button = pins.gpio24.into_pull_up_input();
+    #[cfg(feature = "runtime-filters")]
+    let mut debouncer =
+        eadc_pipeline::ButtonDebouncer::new(user_button.is_low().unwrap(), timer.get_counter_low());
     let mut adc = hal::Adc::new(p.ADC, &mut p.RESETS);
     let dma = p.DMA.split(&mut p.RESETS);
 
@@ -93,10 +106,20 @@ fn main() -> ! {
         let mut multicore = Multicore::new(&mut p.PSM, &mut p.PPB, &mut sio.fifo);
         multicore.cores()[1]
             .spawn(CORE1_STACK.take().unwrap(), move || {
-                #[cfg(feature = "moving-average-16")]
+                #[cfg(feature = "runtime-filters")]
+                let strategy = eadc_pipeline::SwitchableFilter::default();
+                #[cfg(all(not(feature = "runtime-filters"), feature = "moving-average-16"))]
                 let strategy = eadc_pipeline::MovingAverage16::default();
-                #[cfg(not(feature = "moving-average-16"))]
+                #[cfg(all(not(feature = "runtime-filters"), not(feature = "moving-average-16")))]
                 let strategy = eadc_pipeline::Passthrough;
+                #[cfg(feature = "runtime-filters")]
+                let control = move |now_us: u32, filter: &mut eadc_pipeline::SwitchableFilter| {
+                    if debouncer.poll(user_button.is_low().unwrap(), now_us) {
+                        filter.cycle();
+                    }
+                };
+                #[cfg(not(feature = "runtime-filters"))]
+                let control = no_mode_control;
                 let fifo = adc
                     .build_fifo()
                     .clock_divider(config::ADC_DIV_INT, 0)
@@ -109,8 +132,8 @@ fn main() -> ! {
                     (a, b),
                     timer,
                     strategy,
-                    free,
-                    ready,
+                    control,
+                    (free, ready),
                 );
             })
             .unwrap();

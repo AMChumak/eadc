@@ -96,6 +96,7 @@ dependencies = [
  "cortex-m-rt",
  "eadc-pipeline",
  "eadc-protocol",
+ "embedded-hal 0.2.7",
  "heapless",
  "rp2040-boot2",
  "rp2040-hal",

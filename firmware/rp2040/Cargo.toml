@@ -12,6 +12,7 @@ rate-500k = []
 packed12 = []
 moving-average-16 = ["packed12"]
 process-on-usb-core = ["moving-average-16"]
+runtime-filters = ["packed12"]
 
 [dependencies]
 eadc-protocol = { path = "../../crates/protocol" }
@@ -23,6 +24,7 @@ cortex-m-rt = "=0.7.5"
 heapless = "=0.8.0"
 usb-device = "=0.3.2"
 usbd-serial = "=0.2.2"
+embedded-hal = { version = "=0.2.7", features = ["unproven"] }
 
 [profile.release]
 opt-level = 3

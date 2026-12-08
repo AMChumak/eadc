@@ -1,5 +1,5 @@
 //! Source-specific DMA scheduling. Processing and transport queues are independent.
-use crate::config::{BLOCK_SAMPLES, QUEUE_SLOTS, SAMPLE_FORMAT, SAMPLE_RATE, STRATEGY_FLAG};
+use crate::config::{BLOCK_SAMPLES, QUEUE_SLOTS, SAMPLE_FORMAT, SAMPLE_RATE};
 use eadc_pipeline::{Strategy, Timeline};
 use eadc_protocol::{Packet, ServiceTiming, Source};
 use heapless::spsc::{Consumer, Producer};
@@ -20,9 +20,13 @@ pub fn run<S: Strategy>(
     ),
     timer: Timer,
     mut strategy: S,
-    mut free: Consumer<'static, PacketRef, QUEUE_SLOTS>,
-    mut ready: Producer<'static, PacketRef, QUEUE_SLOTS>,
+    mut control: impl FnMut(u32, &mut S),
+    queues: (
+        Consumer<'static, PacketRef, QUEUE_SLOTS>,
+        Producer<'static, PacketRef, QUEUE_SLOTS>,
+    ),
 ) -> ! {
+    let (mut free, mut ready) = queues;
     let (a, b) = buffers;
     let mut transfer = double_buffer::Config::new(channels, fifo.dma_read_target(), a)
         .start()
@@ -39,12 +43,13 @@ pub fn run<S: Strategy>(
             timeline.overflow();
             strategy.discontinuity();
         }
+        control(capture_end_us, &mut strategy);
         let start = timer.get_counter_low();
         strategy.process(completed);
         let processing_us = timer.get_counter_low().wrapping_sub(start);
         let mut header = timeline.next(BLOCK_SAMPLES, SAMPLE_RATE, Source::Adc);
         header.sample_format = SAMPLE_FORMAT;
-        header.flags |= STRATEGY_FLAG;
+        header.flags |= strategy.strategy_flag();
         header.capture_end_us = capture_end_us;
         header.processing_us = processing_us;
         if SAMPLE_FORMAT == eadc_protocol::SampleFormat::Packed12 {

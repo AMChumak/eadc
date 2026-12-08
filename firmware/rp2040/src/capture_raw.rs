@@ -1,8 +1,10 @@
 //! Core 1 owns ADC/DMA. A completed raw buffer moves to Core 0 only after a
 //! different free buffer is secured for DMA; the queue transfers ownership.
-use crate::config::{BLOCK_SAMPLES, RAW_QUEUE_SLOTS, SAMPLE_FORMAT, SAMPLE_RATE, STRATEGY_FLAG};
+use crate::config::{BLOCK_SAMPLES, RAW_QUEUE_SLOTS, SAMPLE_FORMAT, SAMPLE_RATE};
 use eadc_pipeline::Timeline;
-use eadc_protocol::{Header, ServiceTiming, Source, FLAG_PROCESS_ON_USB_CORE};
+use eadc_protocol::{
+    Header, ServiceTiming, Source, FLAG_PROCESS_ON_USB_CORE, STRATEGY_MOVING_AVERAGE_16,
+};
 use heapless::spsc::{Consumer, Producer};
 use rp2040_hal::{
     adc::AdcFifo,
@@ -42,7 +44,7 @@ pub fn run(
         }
         let mut header = timeline.next(BLOCK_SAMPLES, SAMPLE_RATE, Source::Adc);
         header.sample_format = SAMPLE_FORMAT;
-        header.flags |= STRATEGY_FLAG | FLAG_PROCESS_ON_USB_CORE;
+        header.flags |= STRATEGY_MOVING_AVERAGE_16 | FLAG_PROCESS_ON_USB_CORE;
         header.capture_end_us = capture_end_us;
         header.service_timing = Some(service_timing);
 

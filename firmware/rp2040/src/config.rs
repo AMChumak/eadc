@@ -9,11 +9,6 @@ pub const RAW_POOL: usize = 8;
 #[cfg(feature = "process-on-usb-core")]
 pub const RAW_QUEUE_SLOTS: usize = RAW_POOL + 1;
 
-#[cfg(not(feature = "moving-average-16"))]
-pub const STRATEGY_FLAG: u16 = 0;
-#[cfg(feature = "moving-average-16")]
-pub const STRATEGY_FLAG: u16 = eadc_protocol::STRATEGY_MOVING_AVERAGE_16;
-
 #[cfg(not(feature = "packed12"))]
 pub const SAMPLE_FORMAT: eadc_protocol::SampleFormat = eadc_protocol::SampleFormat::U16;
 #[cfg(feature = "packed12")]
