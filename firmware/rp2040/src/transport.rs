@@ -17,8 +17,9 @@ impl Pending {
 
     pub fn step(&mut self, serial: &mut SerialPort<'_, UsbBus>) -> Result<bool, UsbError> {
         let bytes = self.packet.as_bytes();
-        let end = (self.offset + 64).min(bytes.len());
-        match serial.write(&bytes[self.offset..end]) {
+        // Let CDC accept as much of the remaining frame as its TX buffer can
+        // hold. Its internal flush still emits USB packets of at most 64 bytes.
+        match serial.write(&bytes[self.offset..]) {
             Ok(n) => self.offset += n,
             Err(UsbError::WouldBlock) => return Ok(false),
             Err(error) => return Err(error),
