@@ -4,6 +4,11 @@ pub const BLOCK_SAMPLES: usize = eadc_protocol::MAX_SAMPLES;
 pub const PACKET_POOL: usize = 8;
 pub const QUEUE_SLOTS: usize = PACKET_POOL + 1;
 
+#[cfg(not(feature = "packed12"))]
+pub const SAMPLE_FORMAT: eadc_protocol::SampleFormat = eadc_protocol::SampleFormat::U16;
+#[cfg(feature = "packed12")]
+pub const SAMPLE_FORMAT: eadc_protocol::SampleFormat = eadc_protocol::SampleFormat::Packed12;
+
 #[cfg(not(feature = "rate-500k"))]
 pub const SAMPLE_RATE: u32 = 100_000;
 #[cfg(feature = "rate-500k")]
