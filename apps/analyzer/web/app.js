@@ -172,7 +172,7 @@ function paint(now) {
 
 try {
   await init();
-  build = await fetch('./build.json').then(response => response.json());
+  build = await fetch('./build.json', { cache: 'no-store' }).then(response => response.json());
   $('build').textContent = `Сборка ${build.commit.slice(0, 8)}${build.dirty ? ' + незакоммиченные изменения' : ''} · ${build.rustc}`;
   $('status').textContent = 'Готов к подключению';
   buttons(false);
