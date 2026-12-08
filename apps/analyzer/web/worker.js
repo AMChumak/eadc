@@ -8,7 +8,7 @@ const fields = [
   'missing_samples', 'missing_frames', 'discontinuities', 'duplicates', 'rejected',
   'discarded_bytes', 'mean', 'stddev', 'peak_to_peak', 'interval_samples',
   'recording_mean', 'recording_stddev', 'recording_peak_to_peak', 'source',
-  'nominal_rate', 'device_dropped', 'adc_overflows', 'flags', 'queue_high_water',
+  'nominal_rate', 'sample_format_version', 'device_dropped', 'adc_overflows', 'flags', 'queue_high_water',
   'max_processing_us',
 ];
 

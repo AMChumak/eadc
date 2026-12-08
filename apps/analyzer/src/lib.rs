@@ -131,6 +131,11 @@ impl Session {
                 255
             },
             nominal_rate: h.sample_rate,
+            sample_format_version: if self.analyzer.last_header.is_some() {
+                h.sample_format.version()
+            } else {
+                0
+            },
             device_dropped: h.dropped_blocks,
             adc_overflows: h.adc_overflows,
             flags: h.flags,
@@ -182,6 +187,7 @@ pub struct Report {
     pub recording_peak_to_peak: u16,
     pub source: u8,
     pub nominal_rate: u32,
+    pub sample_format_version: u8,
     pub device_dropped: u32,
     pub adc_overflows: u32,
     pub flags: u16,
@@ -201,6 +207,7 @@ mod tests {
         }
         let r = s.report(1000.0);
         assert_eq!(r.source, Source::Synthetic as u8);
+        assert_eq!(r.sample_format_version, 1);
         assert!(r.samples_per_s > 499_000.0);
         assert_eq!(r.rejected, 0.0);
         assert_eq!(r.missing_samples, 0.0);
@@ -217,5 +224,27 @@ mod tests {
         let r = s.report(1000.0);
         assert!(r.missing_samples > 400_000.0);
         assert!(r.device_dropped > 0);
+    }
+
+    #[test]
+    fn packed_frame_reports_its_format_and_codes() {
+        let mut s = Session::new(0.0);
+        let mut packet = Packet::new();
+        packet
+            .encode(
+                Header {
+                    sample_rate: 500_000,
+                    sample_format: eadc_protocol::SampleFormat::Packed12,
+                    ..Header::default()
+                },
+                &[0, 2048, 4095, 1234],
+            )
+            .unwrap();
+        s.feed(packet.as_bytes());
+        let r = s.report(1000.0);
+        assert_eq!(r.sample_format_version, 2);
+        assert_eq!(r.samples, 4.0);
+        assert_eq!(r.rejected, 0.0);
+        assert_eq!(r.recording_peak_to_peak, 4095);
     }
 }

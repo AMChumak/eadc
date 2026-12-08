@@ -16,7 +16,8 @@ function buttons(busy) {
 
 function updateMetrics(m) {
   $('sample-rate').textContent = `${number(m.samples_per_s)} отсч./с`;
-  $('payload-rate').textContent = `${number(m.samples_per_s * 2 / 1e6, 3)} МБ/с`;
+  const bytesPerSample = m.sample_format_version === 2 ? 1.5 : 2;
+  $('payload-rate').textContent = `${number(m.samples_per_s * bytesPerSample / 1e6, 3)} МБ/с отсчётов`;
   $('wire-rate').textContent = `${number(m.bytes_per_s / 1e6, 3)} МБ/с`;
   const hasData = m.interval_samples > 0;
   $('mean').textContent = hasData ? `${number(m.mean, 3)} код` : 'Нет данных';
@@ -33,6 +34,7 @@ function updateMetrics(m) {
     discontinuities: number(m.discontinuities),
     source: m.source === 0 ? 'АЦП RP2040' : m.source === 1 ? 'Синтетический (демо)' : 'Ожидание данных',
     'nominal-rate': `${number(m.nominal_rate)} отсч./с`,
+    'sample-format': m.sample_format_version === 2 ? '12 бит, упаковка по 2 отсчёта' : m.sample_format_version === 1 ? '16 бит на отсчёт' : '—',
     'adc-overflows': number(m.adc_overflows), 'device-dropped': number(m.device_dropped),
     processing: `${m.queue_high_water} блоков / ≤ ${m.max_processing_us} мкс`,
     elapsed: `${number(m.elapsed_s, 1)} с`,
