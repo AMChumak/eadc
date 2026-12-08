@@ -9,7 +9,12 @@ pub const SAMPLE_RATE: u32 = 100_000;
 #[cfg(feature = "rate-500k")]
 pub const SAMPLE_RATE: u32 = 500_000;
 
+#[cfg(not(feature = "rate-500k"))]
 pub const ADC_DIV_INT: u16 = (48_000_000 / SAMPLE_RATE - 1) as u16;
+// На максимуме ADC должен сразу начинать следующую конверсию. DIV=95
+// попадает на границу 96-тактовой конверсии и на стенде дал ~250 kS/s.
+#[cfg(feature = "rate-500k")]
+pub const ADC_DIV_INT: u16 = 0;
 
 /// GPIO26 / ADC0 is an example pin until the actual board has been identified.
 macro_rules! adc_pin {
