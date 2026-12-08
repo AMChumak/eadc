@@ -18,6 +18,32 @@ impl Strategy for Passthrough {
     fn process(&mut self, _: &mut [u16]) {}
 }
 
+/// Causal 16-sample boxcar FIR with zero initial history and nearest-integer
+/// rounding. State crosses block boundaries; no floating-point operations.
+#[derive(Default)]
+pub struct MovingAverage16 {
+    history: [u16; 16],
+    next: usize,
+    sum: u32,
+}
+
+impl Strategy for MovingAverage16 {
+    fn process(&mut self, samples: &mut [u16]) {
+        for sample in samples {
+            let input = *sample;
+            self.sum += input as u32;
+            self.sum -= self.history[self.next] as u32;
+            self.history[self.next] = input;
+            self.next = (self.next + 1) & 15;
+            *sample = ((self.sum + 8) >> 4) as u16;
+        }
+    }
+
+    fn discontinuity(&mut self) {
+        *self = Self::default();
+    }
+}
+
 #[derive(Default)]
 pub struct Timeline {
     sequence: u32,
@@ -58,8 +84,62 @@ impl Timeline {
 }
 
 #[cfg(test)]
+extern crate std;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    use std::vec::Vec;
+
+    #[test]
+    fn moving_average_matches_reference_across_block_boundaries() {
+        let input: Vec<u16> = (0..1050).map(|i| ((i * 193) % 4096) as u16).collect();
+        let expected: Vec<u16> = input
+            .iter()
+            .enumerate()
+            .map(|(i, _)| {
+                let start = i.saturating_sub(15);
+                let sum: u32 = input[start..=i].iter().map(|&v| v as u32).sum();
+                ((sum + 8) / 16) as u16
+            })
+            .collect();
+        let mut whole = input.clone();
+        MovingAverage16::default().process(&mut whole);
+        assert_eq!(whole, expected);
+
+        for sizes in [[512, 512, 26], [1, 15, 1034], [500, 7, 543]] {
+            let mut blocks = input.clone();
+            let mut filter = MovingAverage16::default();
+            let mut offset = 0;
+            for size in sizes {
+                filter.process(&mut blocks[offset..offset + size]);
+                offset += size;
+            }
+            assert_eq!(blocks, expected);
+        }
+    }
+
+    #[test]
+    fn moving_average_keeps_state_on_usb_drop_and_resets_on_adc_gap() {
+        let mut filter = MovingAverage16::default();
+        let mut first = [160u16; 16];
+        filter.process(&mut first);
+        assert_eq!(
+            first,
+            [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160]
+        );
+        // A block omitted by USB is still processed before the next block.
+        let mut dropped = [0u16; 16];
+        filter.process(&mut dropped);
+        let mut next = [0u16; 1];
+        filter.process(&mut next);
+        assert_eq!(next, [0]);
+
+        filter.discontinuity();
+        let mut after_gap = [160u16; 1];
+        filter.process(&mut after_gap);
+        assert_eq!(after_gap, [10]);
+    }
 
     #[test]
     fn dropping_block_preserves_sample_and_sequence_gaps() {
